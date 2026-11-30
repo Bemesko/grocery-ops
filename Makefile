@@ -14,8 +14,10 @@ NODE_RUN := docker run --rm -v $(CURDIR):/app -w /app -e npm_config_cache=/tmp/.
 # Postgres local (mesma major do CNPG em deploy/base/database.yaml), dados em .data/postgres.
 POSTGRES_IMAGE := postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
 DB_CONTAINER := grocery-ops-db
-DB_URL := postgres://app:app@host.docker.internal:5432/app
-DB_ENV := --add-host=host.docker.internal:host-gateway -e DATABASE_URL=$(DB_URL)
+# App e banco na mesma rede Docker, conexão pelo nome do container (não depende de host.docker.internal).
+DB_NETWORK := grocery-ops
+DB_URL := postgres://app:app@$(DB_CONTAINER):5432/app
+DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 
 .PHONY: help deps lint validate unit test install dev build run db db-stop build-app integracao e2e-app
 
@@ -56,9 +58,12 @@ install: ## npm ci no container Node fixado
 	$(NODE_RUN) $(NODE_IMAGE) npm ci
 
 db: ## Sobe o Postgres local em background (porta 5432)
+	@docker network inspect $(DB_NETWORK) >/dev/null 2>&1 || docker network create $(DB_NETWORK) >/dev/null
 	@docker start $(DB_CONTAINER) >/dev/null 2>&1 || docker run -d --name $(DB_CONTAINER) -p 5432:5432 \
+		--network $(DB_NETWORK) \
 		-e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app \
 		-v $(CURDIR)/.data/postgres:/var/lib/postgresql $(POSTGRES_IMAGE) >/dev/null
+	@docker network connect $(DB_NETWORK) $(DB_CONTAINER) >/dev/null 2>&1 || true
 	@echo "Postgres em localhost:5432 (app/app)"
 
 db-stop: ## Para o Postgres local (os dados ficam em .data/postgres)

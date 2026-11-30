@@ -8,3 +8,4 @@ deploy
 scripts
 *.md
 tests
+.data
