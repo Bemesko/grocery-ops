@@ -244,3 +244,21 @@ export const estadoAlexa = z
     falhasSeguidas: z.number().int(),
   })
   .strict()
+
+export const respostaSugestoes = z
+  .object({
+    sugestoes: z.array(
+      z
+        .object({
+          itemId: z.number().int(),
+          nome: z.string(),
+          categoriaId: z.number().int(),
+          ultimaCompra: dia,
+          diasDesde: z.number().int(),
+          duracaoDias: z.number().int().positive(),
+          compras: z.number().int(),
+        })
+        .strict(),
+    ),
+  })
+  .strict()

@@ -26,7 +26,7 @@ export const migracoes: { id: string; sql: string }[] = [
         criado_em timestamptz not null default now()
       );
 
-      -- O histórico (comprado/removido) alimenta a sugestão por padrão de recompra (v3).
+      -- O histórico (comprado/removido) guarda quando cada item entrou na lista; a sugestão de recompra (#19) usa a entrada como antecedência.
       create table lista_item (
         id serial primary key,
         item_id int not null references item (id) on delete cascade,
@@ -240,6 +240,15 @@ export const migracoes: { id: string; sql: string }[] = [
     id: '009_sem_tipo_de_mercado',
     sql: /* sql */ `
       alter table mercado drop column tipo;
+    `,
+  },
+  {
+    // #19: sugestão pelo padrão de recompra. "Adiar" esconde a sugestão do item até a data, ou
+    // até ele ser comprado de novo (compra depois do dia em que foi adiada).
+    id: '011_sugestoes_recompra',
+    sql: /* sql */ `
+      alter table item add column sugestao_adiada_em date;
+      alter table item add column sugestao_adiada_ate date;
     `,
   },
 ]

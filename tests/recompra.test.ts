@@ -1,0 +1,126 @@
+// Sugestão por padrão de recompra (shared/utils/recompra.ts, #19). Rode com `make unit`.
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  adiarAte,
+  mediana,
+  precisaSugerir,
+  preverRecompra,
+  proximaIda,
+  quantidadesComparaveis,
+} from '../shared/utils/recompra.ts'
+
+const compras = (...pares: [string, number][]) => pares.map(([dia, quantidade]) => ({ dia, quantidade }))
+// Compras de 1 un a cada 14 dias: 1/10, 15/10, 29/10 (a última, com 1 un).
+const quinzenal = compras(['2026-10-01', 1], ['2026-10-15', 1], ['2026-10-29', 1])
+
+describe('previsão de recompra', () => {
+  it('precisa de 3 dias de compra distintos', () => {
+    assert.equal(preverRecompra({ compras: compras(['2026-10-01', 1], ['2026-10-15', 1]), antecedencias: [], hoje: '2026-11-01' }), null)
+    // Duas compras no mesmo dia contam como um dia só.
+    const mesmoDia = compras(['2026-10-01', 1], ['2026-10-01', 1], ['2026-10-15', 1])
+    assert.equal(preverRecompra({ compras: mesmoDia, antecedencias: [], hoje: '2026-11-01' }), null)
+  })
+
+  it('mede a duração pelo consumo por dia: 1 un a cada 14 dias dura 14 dias', () => {
+    const p = preverRecompra({ compras: quinzenal, antecedencias: [], hoje: '2026-11-05' })!
+    assert.equal(p.duracaoDias, 14)
+    assert.equal(p.diasDesde, 7)
+    assert.equal(p.ultimaCompra, '2026-10-29')
+    assert.equal(p.compras, 3)
+  })
+
+  it('a quantidade comprada muda a duração: o dobro dura o dobro', () => {
+    const base = compras(['2026-10-01', 1], ['2026-10-15', 1], ['2026-10-29', 2])
+    const p = preverRecompra({ compras: base, antecedencias: [], hoje: '2026-11-05' })!
+    assert.equal(p.duracaoDias, 28)
+  })
+
+  it('usa a mediana, sem se deixar levar por um ciclo fora do padrão', () => {
+    const c = compras(['2026-09-01', 1], ['2026-09-15', 1], ['2026-09-29', 1], ['2026-12-01', 1], ['2026-12-15', 1])
+    const p = preverRecompra({ compras: c, antecedencias: [], hoje: '2026-12-20' })!
+    assert.equal(p.duracaoDias, 14)
+  })
+
+  it('antecedência precisa de 2 amostras e adianta a sugestão, no máximo pela metade', () => {
+    const um = preverRecompra({ compras: quinzenal, antecedencias: [4], hoje: '2026-11-05' })!
+    assert.equal(um.antecedenciaDias, 0)
+    const dois = preverRecompra({ compras: quinzenal, antecedencias: [4, 6], hoje: '2026-11-05' })!
+    assert.equal(dois.antecedenciaDias, 5)
+    assert.equal(dois.duracaoEfetivaDias, 9)
+    const enorme = preverRecompra({ compras: quinzenal, antecedencias: [30, 40], hoje: '2026-11-05' })!
+    assert.equal(enorme.antecedenciaDias, 7)
+  })
+
+  it('ignora quantidade zero ou negativa', () => {
+    const c = compras(['2026-10-01', 0], ['2026-10-15', 1], ['2026-10-29', 1])
+    assert.equal(preverRecompra({ compras: c, antecedencias: [], hoje: '2026-11-05' }), null)
+  })
+})
+
+describe('quando sugerir', () => {
+  const previsao = (hoje: string, antecedencias: number[] = []) => preverRecompra({ compras: quinzenal, antecedencias, hoje })!
+
+  it('só quando chega a 80% da duração até a próxima ida', () => {
+    // 80% de 14 dias = 11,2: a partir de 9/11 (11 dias) ainda não, de 10/11 (12 dias) sim.
+    assert.equal(precisaSugerir(previsao('2026-11-05'), '2026-11-09'), false)
+    assert.equal(precisaSugerir(previsao('2026-11-05'), '2026-11-10'), true)
+  })
+
+  it('a antecedência chama o item mais cedo', () => {
+    // Efetiva 9 dias, 80% = 7,2: sugere já na ida de 6/11 (8 dias).
+    assert.equal(precisaSugerir(previsao('2026-11-04', [4, 6]), '2026-11-06'), true)
+    assert.equal(precisaSugerir(previsao('2026-11-04'), '2026-11-06'), false)
+  })
+
+  it('para de sugerir depois de 3 durações sem comprar', () => {
+    assert.equal(precisaSugerir(previsao('2026-12-10'), '2026-12-11'), true) // 42 dias = 3 × 14
+    assert.equal(precisaSugerir(previsao('2026-12-12'), '2026-12-12'), false)
+  })
+})
+
+describe('apoio', () => {
+  it('próxima ida: hoje se for o dia preferencial, senão o próximo (0 = segunda … 6 = domingo)', () => {
+    // 2026-11-05 é quinta; sexta = 4.
+    assert.equal(proximaIda('2026-11-05', 4), '2026-11-06')
+    assert.equal(proximaIda('2026-11-06', 4), '2026-11-06')
+    assert.equal(proximaIda('2026-11-07', 4), '2026-11-13')
+  })
+
+  it('adiar vale ao menos 7 dias, ou uma duração do item', () => {
+    assert.equal(adiarAte('2026-11-05', 3), '2026-11-12')
+    assert.equal(adiarAte('2026-11-05', 20.4), '2026-11-25')
+  })
+
+  it('mediana', () => {
+    assert.equal(mediana([3, 1, 2]), 2)
+    assert.equal(mediana([4, 1, 3, 2]), 2.5)
+  })
+
+  it('quantidades por conteúdo quando toda linha tem embalagem na mesma base', () => {
+    const g800 = { qtd: 800, unidade: 'g' as const }
+    const kg1 = { qtd: 1, unidade: 'kg' as const }
+    assert.deepEqual(
+      quantidadesComparaveis([
+        { quantidade: 2, embalagem: g800 },
+        { quantidade: 1, embalagem: kg1 },
+      ]),
+      [1.6, 1],
+    )
+    // Uma linha sem embalagem, ou bases diferentes: vale a quantidade comprada.
+    assert.deepEqual(
+      quantidadesComparaveis([
+        { quantidade: 2, embalagem: g800 },
+        { quantidade: 1, embalagem: null },
+      ]),
+      [2, 1],
+    )
+    assert.deepEqual(
+      quantidadesComparaveis([
+        { quantidade: 2, embalagem: g800 },
+        { quantidade: 1, embalagem: { qtd: 1, unidade: 'l' } },
+      ]),
+      [2, 1],
+    )
+  })
+})

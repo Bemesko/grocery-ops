@@ -1,4 +1,4 @@
-// Tira da lista sem apagar: o histórico alimenta a sugestão por recompra (v3).
+// Tira da lista sem apagar: o histórico fica guardado.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const sql = await useDb()
