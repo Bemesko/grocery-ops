@@ -24,7 +24,7 @@ Etapas, na ordem do uso: **Anotar → Preparar a ida → No mercado → Fechar a
 
 | Etapa | v1 | v1.1 | v2 | v3 |
 | --- | --- | --- | --- | --- |
-| Anotar | item genérico com sugestão de nomes já usados; categoria lembrada; prioritário em 1 toque; sincronização entre celulares | | | sugestão de itens pelo padrão de recompra |
+| Anotar | item genérico com sugestão de nomes já usados; categoria lembrada; prioritário em 1 toque; sincronização entre celulares | | | sugestão de itens pelo padrão de recompra (feita, #19) |
 | Preparar a ida | seleção "nesta ida"; estimativa por mercado lado a lado; orçamento restante | comparação por tamanho de embalagem (R$/kg, R$/L) | assistente "encaixar no orçamento" | |
 | No mercado | lista por corredor; registrar preço com 1 toque se não mudou; R$/kg + peso; ↑↓; item fora da lista; total vs orçamento; transbordo | | ordem de corredores por mercado | foto da etiqueta; código de barras; offline |
 | Fechar a compra | total da nota; resumo da compra | leitura do QR da NFC-e (SC), conferência do total e casamento dos itens da nota com os anotados; compra só pela nota | | outros estabelecimentos pagos com VR |
@@ -42,6 +42,12 @@ Etapas, na ordem do uso: **Anotar → Preparar a ida → No mercado → Fechar a
 - Um toque marca/desmarca prioritário: um "!" num círculo, laranja quando ligado, e uma barra laranja na borda esquerda da linha. Prioritários aparecem primeiro dentro de cada categoria.
 - Arrastar um item para o lado: para a direita, **comprado** (sai da lista sem registrar preço, ex.: comprado na padaria); para a esquerda, **tirar da lista**. O aviso que aparece permite desfazer. Os dois também ficam como botões ao tocar no item.
 - Agrupada por categoria, na ordem dos corredores.
+- **Sugestões de recompra** (#19): ao tocar no campo "adicionar", ainda vazio, aparecem chips com os itens que costumam voltar e estão perto de acabar ("Café · há 13 d"). Tocar no nome adiciona o item à lista; o ✕ **adia** a sugestão (some por cerca de uma duração do item, ou até ele ser comprado de novo). Sem sugestões, nada aparece. A regra, por item:
+  - Só entram itens com compras finalizadas em pelo menos 3 dias distintos (inclusive as importadas por CSV e NFC-e) que não estão abertos na lista.
+  - **Duração** da última compra = quantidade comprada ÷ consumo por dia, com o consumo de cada ciclo = quantidade ÷ dias até a compra seguinte, e a mediana dos ciclos. Comprar o dobro dura o dobro. Com embalagem conhecida na mesma base (kg, L, un) em todas as compras, a quantidade é o conteúdo (2 × 800 g = 1,6 kg).
+  - **Antecedência**: a mediana dos dias entre o item entrar na lista e ser comprado (só com 2 amostras ou mais, no máximo metade da duração) é descontada da duração, para sugerir quando o item costuma ser anotado.
+  - Aparece quando, até a **próxima ida ao mercado** (o dia preferencial, ver "Orçamento"), o item chega a 80% da duração. Deixa de aparecer passadas 3 durações sem comprar (saiu da rotina).
+  - Mostra no máximo 8, os mais atrasados primeiro. As constantes ficam em `shared/utils/recompra.ts`.
 - Sincronização: a tela refaz a busca a cada 5 s enquanto está visível e ao voltar o foco. Sem tempo real na v1; a última escrita vale.
 
 ### Lista da Alexa
@@ -189,7 +195,7 @@ categoria      id, nome (único), ordem
 mercado        id, nome (único), cnpj (único, aprendido da nota), criado_em
 item           id, nome, nome_normalizado (único: minúsculo, sem acento, espaços colapsados),
                categoria_id, unidade [un|kg], embalagem_qtd, embalagem_unidade [g|kg|ml|l|un] (habitual),
-               criado_em
+               criado_em, sugestao_adiada_em, sugestao_adiada_ate (dias; "adiar" a sugestão de recompra)
 lista_item     id, item_id, quantidade (texto livre, opcional), variante, prioritario, nesta_ida,
                status [aberto|comprado|removido], origem [app|alexa], criado_em, resolvido_em
                -- único: um lista_item aberto por item
@@ -212,7 +218,7 @@ configuracao   chave, valor (jsonb)  -- dia_preferido: 0 = segunda … 6 = domin
 importacao     id, arquivo, criada_em
 ```
 
-O histórico de `lista_item` (quando cada item entrou e saiu da lista) não é usado na v1; ele é a base da sugestão por padrão de recompra da v3.
+O histórico de `lista_item` (quando cada item entrou e saiu da lista) não é usado na v1. As sugestões de recompra partem de `compra_item` + `compra` finalizada (que também cobre CSV, NFC-e e itens fora da lista, sem `lista_item`); do `lista_item` só vem a antecedência entre anotar e comprar.
 
 ## Importação de histórico (CSV)
 
@@ -243,8 +249,9 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 ## Fora da v1
 
 - **v1.1** (feita): NFC-e de SC, ver "Nota fiscal (NFC-e)". O spike (nov/2026) mostrou que a página do QR (`NFCe_Detalhes.aspx?rq=…`) abre no servidor com um GET simples, no layout nacional do DANFE NFC-e; algumas notas caem numa verificação Cloudflare Turnstile (`SecurityVerify.aspx`), e a consulta pela chave de acesso (`/nfce/consulta`) também cai nela para essas notas; o XML exige login no SAT; a consulta pública limita requisições por IP.
+- **Sugestão de itens pelo padrão de recompra** (feita, #19): ver "Lista (anotar)".
 - **v2**: ordem de corredores por mercado; assistente "encaixar no orçamento"; evolução de preço e inflação da cesta (por kg/L quando houver embalagem).
-- **v3**: sugestão de itens pelo padrão de recompra; foto da etiqueta e código de barras; outros estabelecimentos pagos com VR (padaria, açougue, sacolão); modo offline.
+- **v3**: foto da etiqueta e código de barras; outros estabelecimentos pagos com VR (padaria, açougue, sacolão); modo offline.
 
 ## Decisões técnicas
 

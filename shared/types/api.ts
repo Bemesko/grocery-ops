@@ -68,6 +68,24 @@ export interface RespostaLista {
   compraAtual: { id: number; mercadoId: number; mercado: string } | null
 }
 
+/** Item que costuma voltar à lista e está perto de acabar até a próxima ida (#19). */
+export interface Sugestao {
+  itemId: number
+  nome: string
+  categoriaId: number
+  /** Dia da última compra. */
+  ultimaCompra: string
+  diasDesde: number
+  /** Dias que a última compra costuma durar. */
+  duracaoDias: number
+  /** Quantos dias de compra entraram na conta. */
+  compras: number
+}
+
+export interface RespostaSugestoes {
+  sugestoes: Sugestao[]
+}
+
 export interface Variacao {
   /** Preço anterior: da unidade/kg, ou por conteúdo quando `porConteudo`. */
   anterior: number

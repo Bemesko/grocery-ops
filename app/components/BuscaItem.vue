@@ -6,7 +6,7 @@
   (Android), e as sugestões só apareciam ao fechar o teclado (#26).
 -->
 <template>
-  <div class="busca">
+  <div class="busca" @focusin="aoFocar" @focusout="aoSair">
     <input
       ref="campo"
       :value="texto"
@@ -37,6 +37,11 @@
         </button>
       </li>
     </ul>
+    <!-- Com o campo focado e vazio: o que quem usa quiser mostrar (as sugestões de recompra, #19).
+         O pointerdown não tira o foco do campo, para o toque no chip não fechar a área antes do clique. -->
+    <div v-if="focado && !texto.trim()" class="vazio-busca" @pointerdown.prevent>
+      <slot name="vazio" />
+    </div>
   </div>
 </template>
 
@@ -47,11 +52,21 @@ const props = withDefaults(defineProps<{ itens: ItemResumo[]; placeholder?: stri
   placeholder: 'Adicionar item…',
   autofocus: false,
 })
-const emit = defineEmits<{ escolher: [item: ItemResumo]; novo: [nome: string] }>()
+const emit = defineEmits<{ escolher: [item: ItemResumo]; novo: [nome: string]; foco: [] }>()
 
 const texto = ref('')
 const indice = ref(-1)
 const campo = ref<HTMLInputElement>()
+const focado = ref(false)
+
+function aoFocar() {
+  if (!focado.value) emit('foco')
+  focado.value = true
+}
+
+function aoSair(e: FocusEvent) {
+  if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) focado.value = false
+}
 
 const textoLimpo = computed(() => limparNome(texto.value))
 const sugestoes = computed(() => buscarItens(props.itens, texto.value))
@@ -133,5 +148,9 @@ onMounted(() => {
 
 .cresce {
   flex: 1;
+}
+
+.vazio-busca:empty {
+  display: none;
 }
 </style>

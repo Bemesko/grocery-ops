@@ -23,7 +23,11 @@
       <NuxtLink to="/ajustes#alexa">Ver em Ajustes</NuxtLink>
     </p>
 
-    <BuscaItem :itens="itens" @escolher="adicionarExistente" @novo="pedirCategoria" />
+    <BuscaItem :itens="itens" @escolher="adicionarExistente" @novo="pedirCategoria" @foco="carregarSugestoes">
+      <template #vazio>
+        <SugestoesRecompra :sugestoes="sugestoes" @adicionar="adicionarSugerido" @adiar="adiarSugestao" />
+      </template>
+    </BuscaItem>
 
     <div v-if="novoNome" class="cartao novo">
       <p>
@@ -199,7 +203,7 @@
 </template>
 
 <script setup lang="ts">
-import type { EstadoAlexa, ItemResumo, ListaItem, RespostaLista } from '../../shared/types/api'
+import type { EstadoAlexa, ItemResumo, ListaItem, RespostaLista, RespostaSugestoes, Sugestao } from '../../shared/types/api'
 
 const dados = ref<RespostaLista | null>(null)
 const carregado = ref(false)
@@ -322,6 +326,32 @@ async function adicionar(corpo: Record<string, unknown>) {
 
 function adicionarExistente(item: ItemResumo) {
   adicionar({ itemId: item.id })
+}
+
+// Sugestões de recompra (#19): buscadas quando o campo "adicionar" recebe o foco, e depois de
+// adicionar ou adiar uma. Falha em silêncio: são só um atalho.
+const sugestoes = ref<Sugestao[]>([])
+
+async function carregarSugestoes() {
+  try {
+    sugestoes.value = (await $fetch<RespostaSugestoes>('/api/lista/sugestoes')).sugestoes
+  } catch {}
+}
+
+async function adicionarSugerido(itemId: number) {
+  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
+  await adicionar({ itemId })
+  carregarSugestoes()
+}
+
+async function adiarSugestao(itemId: number) {
+  const nome = sugestoes.value.find((s) => s.itemId === itemId)?.nome ?? 'Item'
+  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
+  const r = await tentar(() => $fetch<{ ate: string }>(`/api/itens/${itemId}/adiar-sugestao`, { method: 'POST' }))
+  if (r) {
+    const [, mes, dia] = r.ate.split('-')
+    avisar(`${nome} adiado até ${dia}/${mes}, ou até a próxima compra`)
+  } else carregarSugestoes()
 }
 
 // Item novo: "Outros" já vem marcado (#56); a categoria se troca na hora ou depois, pela lista.
