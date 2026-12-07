@@ -116,6 +116,12 @@
                 <span v-if="s.budget !== null && s.situacao !== 'futura'" class="diferenca" :class="s.gasto > s.budget ? 'sobe' : 'desce'">
                   {{ s.gasto > s.budget ? `+${formatarDinheiro(s.gasto - s.budget)} acima` : `${formatarDinheiro(s.budget - s.gasto)} abaixo` }}
                   do orçamento
+                  <template v-if="s.gasto > s.budget && s.situacao === 'atual' && proximasDoEstouro !== null">
+                    · as próximas semanas ficaram com {{ formatarDinheiro(proximasDoEstouro) }}
+                  </template>
+                </span>
+                <span v-if="s.repassado" class="diferenca sobe">
+                  −{{ formatarDinheiro(s.repassado) }} pelo estouro da semana de {{ diaMes(semanaAtual!.segunda) }}
                 </span>
               </div>
             </li>
@@ -300,6 +306,11 @@ const mediaMensal = computed(() => {
   const meses = g.value?.porMes.filter((m) => m.mes <= mesAtual()) ?? []
   return meses.length ? Math.round(g.value!.total / meses.length) : 0
 })
+const semanaAtual = computed(() => g.value?.semanas?.find((s) => s.situacao === 'atual'))
+// Orçamento das semanas futuras depois do estouro da atual (#64: só quando passa do orçamento).
+const proximasDoEstouro = computed(
+  () => g.value?.semanas?.find((s) => s.situacao === 'futura' && s.repassado)?.budget ?? null,
+)
 const temBudget = computed(() => Boolean(g.value?.semanas?.some((s) => s.budget !== null)))
 const maiorItem = computed(() => Math.max(1, ...(g.value?.topItens.map((i) => i.total) ?? [])))
 const maiorCategoria = computed(() => Math.max(1, ...(g.value?.porCategoria.map((c) => c.total) ?? [])))

@@ -22,6 +22,9 @@
     <figcaption class="legenda">
       <span><i class="chave gasto" /> Gasto acumulado <strong class="num">{{ formatarDinheiro(gastoAcum.at(-1) ?? 0) }}</strong></span>
       <span><i class="chave budget" /> Orçamento acumulado <strong class="num">{{ formatarDinheiro(budgetAcum.at(-1) ?? 0) }}</strong></span>
+      <span v-if="estouro > 0" class="suave">
+        As semanas seguintes já descontam {{ formatarDinheiro(estouro) }} de estouro.
+      </span>
     </figcaption>
   </figure>
 </template>
@@ -42,6 +45,11 @@ const acumular = (valores: number[]) => valores.reduce<number[]>((acc, v) => [..
 const budgetAcum = computed(() => acumular(props.semanas.map((s) => s.budget ?? 0)))
 const gastoAcum = computed(() => acumular(props.semanas.filter((s) => s.situacao !== 'futura').map((s) => s.gasto)))
 const maximo = computed(() => Math.max(1, ...budgetAcum.value, ...gastoAcum.value))
+
+const estouro = computed(() => {
+  const atual = props.semanas.find((s) => s.situacao === 'atual')
+  return atual && atual.budget !== null ? Math.max(0, atual.gasto - atual.budget) : 0
+})
 
 const x = (i: number) => M + (i * (L - M - D)) / Math.max(1, props.semanas.length - 1)
 const y = (v: number) => TOPO + (1 - v / maximo.value) * (A - TOPO - BASE)

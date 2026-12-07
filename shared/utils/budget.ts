@@ -68,6 +68,8 @@ export interface SemanaEvolucao {
   budget: number | null
   gasto: number
   situacao: 'passada' | 'atual' | 'futura'
+  /** Só em semana futura: quanto ela perdeu porque a semana atual passou do orçamento. */
+  repassado?: number
 }
 
 /**
@@ -93,16 +95,21 @@ export function evolucaoSemanas(
     const budget = saldoFim === null ? null : Math.round((saldoFim + gastoDali) / (semanas.length - i))
     resultado.unshift({ ...s, budget, gasto, situacao: situacao(s) })
   }
-  // A semana atual guarda o orçamento inteiro dela até acabar (#64): uma compra pequena antes
-  // da ida principal não pode jogar o saldo todo nas semanas futuras. Elas dividem o que
-  // sobra do saldo do início da semana atual depois de reservar o orçamento dela; o que a
-  // atual gastar a mais ou a menos só passa adiante quando ela termina.
+  // A semana atual guarda o orçamento inteiro dela (#64): uma compra pequena antes da ida
+  // principal não pode jogar o saldo todo nas semanas futuras. Se ela passa do orçamento, o
+  // excedente já sai das futuras, como no transbordo do Mercado (`projetarBudget`). Elas
+  // dividem o saldo do início da semana atual depois de reservar o maior entre orçamento e gasto.
   const futuras = resultado.filter((s) => s.situacao === 'futura')
   const atual = resultado.find((s) => s.situacao === 'atual')
   if (saldoFim !== null && futuras.length) {
-    const reservado = atual?.budget ?? 0
-    const saldoDeAtual = saldoFim + (atual?.gasto ?? 0)
-    for (const s of futuras) s.budget = Math.round((saldoDeAtual - reservado) / futuras.length)
+    const orcamento = atual?.budget ?? 0
+    const gasto = atual?.gasto ?? 0
+    const saldoDeAtual = saldoFim + gasto
+    const semEstouro = Math.round((saldoDeAtual - orcamento) / futuras.length)
+    for (const s of futuras) {
+      s.budget = Math.round((saldoDeAtual - Math.max(orcamento, gasto)) / futuras.length)
+      if (gasto > orcamento) s.repassado = semEstouro - s.budget
+    }
   }
   return resultado
 }
