@@ -183,11 +183,26 @@ describe('evolucaoSemanas', () => {
     assert.equal(e[1]!.situacao, 'futura')
   })
 
-  it('#64: estourar a semana atual também não mexe nas futuras', () => {
+  it('estourar a semana atual já desconta o excedente das futuras', () => {
     const semanasNov = semanasDoCiclo('2026-11', SEXTA).slice(-2)
+    // 412,63 no início da semana de 23/11; gastou 300 (budget 206,32) e sobraram 112,63
     const e = evolucaoSemanas(semanasNov, new Map([['2026-11-23', 300_00]]), 112_63, '2026-11-20')
     assert.equal(e[0]!.budget, 206_32)
-    assert.equal(e[1]!.budget, 206_31)
+    assert.equal(e[1]!.budget, 112_63) // não 206,31
+    assert.equal(e[1]!.repassado, 206_31 - 112_63)
+  })
+
+  it('estouro dividido entre as semanas futuras (4 semanas, 323,99 na atual)', () => {
+    const dez = semanasDoCiclo('2026-12', SEXTA)
+    const e = evolucaoSemanas(dez, new Map([[dez[0]!.segunda, 323_99]]), 662_25, dez[0]!.inicio)
+    assert.equal(e[0]!.budget, 246_56)
+    assert.deepEqual(e.slice(1).map((x) => x.budget), [220_75, 220_75, 220_75])
+    assert.equal(e[1]!.repassado, 246_56 - 220_75)
+  })
+
+  it('gasto abaixo do orçamento não mexe nas futuras nem marca repasse', () => {
+    const e = evolucaoSemanas(semanas, new Map([['2026-11-09', 135_01]]), 660_00, '2026-11-08')
+    assert.ok(e.slice(1).every((x) => x.repassado === undefined))
   })
 
   it('sem ajuste de saldo no ciclo, só o gasto', () => {

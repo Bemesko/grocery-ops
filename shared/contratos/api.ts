@@ -202,6 +202,7 @@ export const semanaEvolucao = z
     budget: centavos.nullable(),
     gasto: centavos,
     situacao: z.enum(['passada', 'atual', 'futura']),
+    repassado: centavos.optional(),
   })
   .strict()
 
