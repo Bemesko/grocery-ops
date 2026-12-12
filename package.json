@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/core": "3.1.1",
+    "@opentelemetry/core": "3.1.2",
     "jsqr": "1.4.0",
     "node-html-parser": "9.0.7",
     "nuxt": "^4.6.4",
