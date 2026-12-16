@@ -1,4 +1,4 @@
-# Backup do Postgres (requer o componente postgres-cnpg): backup base diário às 02:00 e
+# Backup do Postgres (requer o componente postgres-cnpg): backup base diário às 02:40 UTC e
 # arquivamento contínuo do WAL no RustFS do cluster (s3://cnpg/<namespace>/), com janela de
 # 14 dias para restore em qualquer ponto (ADR 014 do repo central, Bemesko/homelab).
 # As credenciais vêm do secret `grocery-ops-db-s3` (usuário RustFS `cnpg-<namespace>`),
