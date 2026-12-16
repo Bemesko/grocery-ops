@@ -250,6 +250,7 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 
 - **v1.1** (feita): NFC-e de SC, ver "Nota fiscal (NFC-e)". O spike (nov/2026) mostrou que a página do QR (`NFCe_Detalhes.aspx?rq=…`) abre no servidor com um GET simples, no layout nacional do DANFE NFC-e; algumas notas caem numa verificação Cloudflare Turnstile (`SecurityVerify.aspx`), e a consulta pela chave de acesso (`/nfce/consulta`) também cai nela para essas notas; o XML exige login no SAT; a consulta pública limita requisições por IP.
 - **Sugestão de itens pelo padrão de recompra** (feita, #19): ver "Lista (anotar)".
+- **Próxima fase: despensa** (não faltar nem desperdiçar), ver [produto.md](produto.md).
 - **v2**: ordem de corredores por mercado; assistente "encaixar no orçamento"; evolução de preço e inflação da cesta (por kg/L quando houver embalagem).
 - **v3**: foto da etiqueta e código de barras; outros estabelecimentos pagos com VR (padaria, açougue, sacolão); modo offline.
 

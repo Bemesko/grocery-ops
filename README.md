@@ -2,7 +2,7 @@
 
 PWA de lista de compras e acompanhamento do carrinho no mercado. Roda no cluster k3s do homelab, em `https://grocery-ops.<sua-tailnet>`, e pode ser instalado no celular.
 
-**Estado:** v1 conforme [docs/produto-v1.md](docs/produto-v1.md): lista compartilhada, preparar a ida, modo mercado com orçamento do VR, resumo da compra, gastos do mês e importação de histórico por CSV.
+**Estado:** v1 conforme [docs/produto-v1.md](docs/produto-v1.md); próxima fase (despensa: não faltar nem desperdiçar) em [docs/produto.md](docs/produto.md): lista compartilhada, preparar a ida, modo mercado com orçamento do VR, resumo da compra, gastos do mês e importação de histórico por CSV.
 
 ## Stack
 
