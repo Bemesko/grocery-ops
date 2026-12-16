@@ -1,4 +1,6 @@
-# Backup base diário às 02:00, antes da réplica do NAS (03:00). Não use `immediate: true`:
+# Backup base diário às 02:40 UTC, no horário escalonado do cluster (immich 02:00, home-assistant
+# 02:20, grocery-ops 02:40, bernats-finances 03:00) e antes da réplica do NAS (06:00 UTC): todos
+# juntos sobrecarregaram o NAS em 30/11/2026 (Bemesko/homelab#122). Não use `immediate: true`:
 # ele dispara enquanto o pod do Postgres ainda reinicia para ganhar o sidecar e falha com
 # "requested plugin is not available"; o primeiro backup sai na madrugada seguinte (o WAL já
 # está sendo arquivado desde a subida).
@@ -7,7 +9,7 @@ kind: ScheduledBackup
 metadata:
   name: grocery-ops-db-daily
 spec:
-  schedule: "0 0 2 * * *"
+  schedule: "0 40 2 * * *"
   backupOwnerReference: self
   method: plugin
   pluginConfiguration:
