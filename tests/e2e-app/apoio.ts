@@ -28,7 +28,7 @@ export async function api<T = Record<string, unknown>>(metodo: string, caminho: 
  * `intervalo` dias (já passou do ritmo, então vira sugestão). A API grava a compra com a data de
  * hoje; aqui ela é recuada por SQL.
  */
-export async function itemRecorrente(nome: string, intervalo = 14) {
+export async function itemRecorrente(nome: string, intervalo = 14, ultimaHa = intervalo) {
   const [existente] = await sql`select id from mercado where nome = 'Mercado A'`
   const mercadoId = existente
     ? (existente.id as number)
@@ -43,7 +43,7 @@ export async function itemRecorrente(nome: string, intervalo = 14) {
       precoUnitario: 500,
     })
     await api('POST', `/api/compras/${c.id}/finalizar`, {})
-    const dia = somarDias(hojeSP(), -vezes * intervalo)
+    const dia = somarDias(hojeSP(), -(ultimaHa + (vezes - 1) * intervalo))
     await sql`update compra set data = ${dia}::date, finalizada_em = ${dia}::date + interval '12 hours' where id = ${c.id}`
   }
 }

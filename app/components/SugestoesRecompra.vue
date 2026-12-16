@@ -1,11 +1,12 @@
 <!--
-  Itens que costumam voltar à lista e estão perto de acabar (#19), como chips no campo "adicionar".
+  Itens que costumam voltar à lista e estão perto de acabar (#19), como chips no campo "adicionar"
+  e no "Pode estar acabando" do Preparar ida (#99, com outro rótulo).
   Tocar no nome adiciona; o ✕ adia a sugestão (some por cerca de uma duração do item).
   Emite `adicionar` e `adiar` com o id do item; quem usa cuida das chamadas à API.
 -->
 <template>
   <section v-if="sugestoes.length" class="sugestoes-recompra" aria-label="Itens que costumam voltar à lista">
-    <p class="suave rotulo">Costumam voltar por esta época</p>
+    <p class="suave rotulo">{{ rotulo }}</p>
     <ul class="chips">
       <li v-for="s in sugestoes" :key="s.itemId" class="sug-chip">
         <button
@@ -27,7 +28,7 @@
 <script setup lang="ts">
 import type { Sugestao } from '../../shared/types/api'
 
-defineProps<{ sugestoes: Sugestao[] }>()
+withDefaults(defineProps<{ sugestoes: Sugestao[]; rotulo?: string }>(), { rotulo: 'Costumam voltar por esta época' })
 const emit = defineEmits<{ adicionar: [itemId: number]; adiar: [itemId: number] }>()
 
 const depois = (dias: number) => (dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} d`)
