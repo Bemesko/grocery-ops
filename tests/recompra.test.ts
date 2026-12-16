@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   adiarAte,
+  idaDoHorizonte,
   mediana,
   precisaSugerir,
   preverRecompra,
@@ -85,6 +86,20 @@ describe('apoio', () => {
     assert.equal(proximaIda('2026-11-05', 4), '2026-11-06')
     assert.equal(proximaIda('2026-11-06', 4), '2026-11-06')
     assert.equal(proximaIda('2026-11-07', 4), '2026-11-13')
+  })
+
+  it('horizonte: a próxima ida, ou a ida seguinte a ela (Preparar ida, #99)', () => {
+    // 2026-11-05 é quinta; sexta = 4.
+    assert.equal(idaDoHorizonte('2026-11-05', 4, 'proxima'), '2026-11-06')
+    assert.equal(idaDoHorizonte('2026-11-05', 4, 'seguinte'), '2026-11-13')
+    assert.equal(idaDoHorizonte('2026-11-06', 4, 'seguinte'), '2026-11-13')
+  })
+
+  it('no horizonte seguinte, sugere o que acaba antes da ida depois desta', () => {
+    // A cada 14 dias, última em 29/10. Ida hoje (6/11, 8 dias): ainda não; a seguinte (13/11, 15 dias): sim.
+    const p = preverRecompra({ compras: quinzenal, antecedencias: [], hoje: '2026-11-06' })!
+    assert.equal(precisaSugerir(p, idaDoHorizonte('2026-11-06', 4, 'proxima')), false)
+    assert.equal(precisaSugerir(p, idaDoHorizonte('2026-11-06', 4, 'seguinte')), true)
   })
 
   it('adiar vale ao menos 7 dias, ou uma duração do item', () => {

@@ -1,7 +1,7 @@
 // Sugestões de recompra (#19): lê o histórico e aplica as contas de shared/utils/recompra.ts.
 import type { Sugestao } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
-import type { Previsao } from '../../shared/utils/recompra'
+import type { Horizonte, Previsao } from '../../shared/utils/recompra'
 import type { Sql } from './db'
 
 /**
@@ -59,8 +59,13 @@ export async function previsoes(sql: Sql, hoje: string, itemId?: number): Promis
 }
 
 /** Itens para sugerir agora: perto de acabar até a próxima ida, fora da lista e não adiados. */
-export async function sugestoesDeRecompra(sql: Sql, hoje: string, diaPreferido: number): Promise<Sugestao[]> {
-  const ida = proximaIda(hoje, diaPreferido)
+export async function sugestoesDeRecompra(
+  sql: Sql,
+  hoje: string,
+  diaPreferido: number,
+  horizonte: Horizonte = 'proxima',
+): Promise<Sugestao[]> {
+  const ida = idaDoHorizonte(hoje, diaPreferido, horizonte)
   const prev = await previsoes(sql, hoje)
   if (!prev.size) return []
   const itens = await sql`

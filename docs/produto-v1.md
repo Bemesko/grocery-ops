@@ -69,6 +69,7 @@ A lista é o que a casa precisa; a ida ao mercado leva só uma parte. Preparar a
 - Com dois mercados ou mais, o rodapé é **recolhível**: fechado, mostra só o mercado mais barato (ver "Comparação par a par"); aberto, todos os mercados, a comparação e a nota de embalagens. Aberto ou fechado fica lembrado no aparelho.
   - Comparação, uma linha por mercado contra o mais barato, só nos itens que os dois têm: `Variedade × Atacado: 9 itens, R$ 236 × R$ 210 (+12%)`. Aparece sempre que dois mercados têm algum item em comum, mesmo que nenhum item tenha preço em todos.
   - Embalagens de tamanhos diferentes: `Estimado por kg/L (embalagem de outro tamanho): Atacado em 2 itens.`
+- **Pode estar acabando** (#99): logo abaixo dos botões, chips com os itens que, pela regra das sugestões de recompra, acabam antes da **ida seguinte** (a da semana depois desta) e não estão na lista. O horizonte é uma semana mais longo que o do campo "adicionar", porque o que acabar antes da ida seguinte precisa ir nesta. Tocar no nome adiciona o item já marcado "nesta ida"; o ✕ adia, como nas sugestões. Sem itens, nada aparece.
 - Pular a preparação e tocar direto em "Começar compra" leva a lista inteira.
 - A seleção fica no servidor: dá para preparar num celular e comprar no outro.
 
@@ -81,6 +82,7 @@ A lista é o que a casa precisa; a ida ao mercado leva só uma parte. Preparar a
   - barra do orçamento da semana em três trechos: o que está no carrinho e era da lista, o que está no carrinho e é fora da lista, e a estimativa do que falta (mais clara); contorno vermelho quando passa do orçamento;
   - linha de transbordo quando o total previsto passa do orçamento: `Se fechar assim: próximas 3 semanas com R$ 386,67 (era R$ 420)`.
 - Itens selecionados primeiro, por corredor. O resto da lista fica numa seção recolhida "Também na lista (5)"; comprar algo dela conta como item da lista.
+- Abaixo, também recolhida, "Pode estar acabando (3)" (#99): os mesmos itens do Preparar ida, para quando a ida não foi preparada. "+ ida" põe o item na lista desta ida.
 - Tocar num item abre uma folha:
   - um botão só, "Registrar": com o preço vazio, vale o último preço daquele item naquele mercado (a folha diz qual);
   - números entram da direita para a esquerda, sem vírgula: digitar 1, 4, 9 dá 0,01 → 0,14 → 1,49 (kg com 3 casas: 0,000);

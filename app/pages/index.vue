@@ -52,6 +52,14 @@
       </button>
     </div>
 
+    <SugestoesRecompra
+      v-if="preparando"
+      :sugestoes="acabando"
+      rotulo="Pode estar acabando, e não está na lista"
+      @adicionar="adicionarSugerido"
+      @adiar="adiarSugestao"
+    />
+
     <p v-if="carregado && !lista.length" class="vazio">Lista vazia. Anote o que acabou durante a semana.</p>
     <p v-else-if="lista.length && !preparando" class="suave dica-arraste">
       Arraste um item: → comprado, ← tirar da lista.
@@ -331,6 +339,9 @@ function adicionarExistente(item: ItemResumo) {
 // Sugestões de recompra (#19): buscadas quando o campo "adicionar" recebe o foco, e depois de
 // adicionar ou adiar uma. Falha em silêncio: são só um atalho.
 const sugestoes = ref<Sugestao[]>([])
+// "Pode estar acabando" (#99): no Preparar ida, o horizonte vai até a ida seguinte, porque o que
+// acabar antes dela precisa ir nesta. Adicionar daqui já marca "nesta ida" (ver `adicionar`).
+const acabando = ref<Sugestao[]>([])
 
 async function carregarSugestoes() {
   try {
@@ -338,20 +349,38 @@ async function carregarSugestoes() {
   } catch {}
 }
 
-async function adicionarSugerido(itemId: number) {
-  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
-  await adicionar({ itemId })
+async function carregarAcabando() {
+  try {
+    acabando.value = (
+      await $fetch<RespostaSugestoes>('/api/lista/sugestoes', { query: { horizonte: 'seguinte' } })
+    ).sugestoes
+  } catch {}
+}
+
+function recarregarSugestoes() {
   carregarSugestoes()
+  if (preparando.value) carregarAcabando()
+}
+
+function tirarSugestao(itemId: number) {
+  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
+  acabando.value = acabando.value.filter((s) => s.itemId !== itemId)
+}
+
+async function adicionarSugerido(itemId: number) {
+  tirarSugestao(itemId)
+  await adicionar({ itemId })
+  recarregarSugestoes()
 }
 
 async function adiarSugestao(itemId: number) {
-  const nome = sugestoes.value.find((s) => s.itemId === itemId)?.nome ?? 'Item'
-  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
+  const nome = [...sugestoes.value, ...acabando.value].find((s) => s.itemId === itemId)?.nome ?? 'Item'
+  tirarSugestao(itemId)
   const r = await tentar(() => $fetch<{ ate: string }>(`/api/itens/${itemId}/adiar-sugestao`, { method: 'POST' }))
   if (r) {
     const [, mes, dia] = r.ate.split('-')
     avisar(`${nome} adiado até ${dia}/${mes}, ou até a próxima compra`)
-  } else carregarSugestoes()
+  } else recarregarSugestoes()
 }
 
 // Item novo: "Outros" já vem marcado (#56); a categoria se troca na hora ou depois, pela lista.
@@ -438,6 +467,7 @@ async function reabrir(li: ListaItem) {
 async function prepararIda() {
   preparando.value = true
   escolhendoMercado.value = false
+  carregarAcabando()
   // Primeira vez (nada selecionado): começa pelos prioritários.
   if (!selecionados.value.length) await selecionar('prioritarios')
 }

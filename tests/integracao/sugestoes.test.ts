@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import * as contrato from '../../shared/contratos/api.ts'
-import { hojeSP, somarDias } from '../../shared/utils/datas.ts'
+import { diaDaSemana, hojeSP, somarDias } from '../../shared/utils/datas.ts'
 import { iniciarAmbiente, type Ambiente } from '../apoio/ambiente.ts'
 import { clienteApi, conforme } from '../apoio/api.ts'
 
@@ -88,6 +88,19 @@ describe('sugestões de recompra', () => {
     await api.post(`/api/itens/${itemId}/adiar-sugestao`)
     await amb.sql`update item set sugestao_adiada_ate = ${somarDias(hojeSP(), -1)}::date where id = ${itemId}`
     assert.equal((await sugeridos()).length, 1)
+  })
+
+  it('horizonte seguinte (#99): sugere o que acaba antes da ida depois desta', async () => {
+    // Ida hoje; Café a cada 14 dias, última há 5: não acaba até hoje, mas acaba antes da próxima semana.
+    await api.put('/api/configuracao', { diaPreferido: diaDaSemana(hojeSP()) })
+    for (const d of [33, 19, 5]) await compraHa(d, 'Café')
+    assert.deepEqual(await sugeridos(), [])
+    const seguinte = conforme(contrato.respostaSugestoes, await api.get('/api/lista/sugestoes?horizonte=seguinte'))
+    assert.deepEqual(seguinte.sugestoes.map((s) => [s.nome, s.diasDesde]), [['Café', 5]])
+  })
+
+  it('horizonte inválido dá 400', async () => {
+    assert.equal((await api.get('/api/lista/sugestoes?horizonte=amanha')).status, 400)
   })
 
   it('adiar item que não existe dá 404', async () => {

@@ -117,3 +117,16 @@ export function adiarAte(hoje: string, duracaoDias: number): string {
 export function proximaIda(hoje: string, diaPreferido: number): string {
   return somarDias(hoje, (diaPreferido - diaDaSemana(hoje) + 7) % 7)
 }
+
+/**
+ * Horizonte das sugestões: `proxima` olha até a próxima ida (o atalho do campo "adicionar");
+ * `seguinte` olha até a ida depois dela (Preparar ida, #99), porque o que acaba antes da ida
+ * seguinte precisa ir nesta.
+ */
+export type Horizonte = 'proxima' | 'seguinte'
+
+/** Dia até o qual a sugestão olha, conforme o horizonte. */
+export function idaDoHorizonte(hoje: string, diaPreferido: number, horizonte: Horizonte): string {
+  const ida = proximaIda(hoje, diaPreferido)
+  return horizonte === 'seguinte' ? somarDias(ida, 7) : ida
+}

@@ -128,6 +128,21 @@
         </ul>
       </section>
 
+      <section v-if="acabando.length">
+        <button type="button" class="texto mostrar" @click="mostrarAcabando = !mostrarAcabando">
+          {{ mostrarAcabando ? '▾' : '▸' }} Pode estar acabando ({{ acabando.length }})
+        </button>
+        <ul v-if="mostrarAcabando" class="lista">
+          <li v-for="s in acabando" :key="`a${s.itemId}`" class="pendente">
+            <span class="cresce">
+              {{ s.nome }}
+              <span class="suave">· {{ s.diasDesde === 0 ? 'hoje' : s.diasDesde === 1 ? 'ontem' : `há ${s.diasDesde} d` }}</span>
+            </span>
+            <button type="button" class="texto" :aria-label="`Levar ${s.nome} nesta ida`" @click="levarSugerido(s)">+ ida</button>
+          </li>
+        </ul>
+      </section>
+
       <p v-if="!grupos.length && !outrosDaLista.length" class="vazio">Carrinho vazio. Toque em + para registrar.</p>
 
       <div class="fim">
@@ -222,6 +237,8 @@ import type {
   PrecoReferencia,
   RespostaCompraAtual,
   RespostaLeituraNota,
+  RespostaSugestoes,
+  Sugestao,
   Unidade,
 } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
@@ -254,6 +271,30 @@ function abrirAdicionar() {
   adicionandoNovo.value = true
 }
 const mostrarOutros = ref(false)
+// "Pode estar acabando" (#99): o que acaba antes da ida seguinte e não está na lista, recolhido.
+const acabando = ref<Sugestao[]>([])
+const mostrarAcabando = ref(false)
+
+async function carregarAcabando() {
+  try {
+    acabando.value = (
+      await $fetch<RespostaSugestoes>('/api/lista/sugestoes', { query: { horizonte: 'seguinte' } })
+    ).sugestoes
+  } catch {}
+}
+
+// Uma vez por compra: ao abrir o modo mercado com a compra em andamento, ou ao começá-la aqui.
+watch(
+  () => dados.value?.compra?.id,
+  (id) => {
+    if (id) carregarAcabando()
+  },
+)
+
+async function levarSugerido(s: Sugestao) {
+  acabando.value = acabando.value.filter((x) => x.itemId !== s.itemId)
+  await porNaLista({ itemId: s.itemId }, s.nome)
+}
 const fechando = ref(false)
 const totalNotaTexto = ref('')
 const { itens, recarregar: recarregarItens } = useItens()
