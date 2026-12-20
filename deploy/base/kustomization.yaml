@@ -27,4 +27,4 @@ resources:
 images:
   - name: app-image
     newName: ghcr.io/bemesko/grocery-ops
-    digest: sha256:35a13265f044c33d8b173e479deed72f97a88bc7f45453cacab425cdff439fb1
+    digest: sha256:36095df1e5a08c77149829762dc54d76130535a992d6666094b08aaa2a1465d0
