@@ -8,7 +8,17 @@ A v1 está entregue e é usada em toda compra: lista compartilhada (com a Alexa)
 
 Os três critérios de sucesso da v1 (usar em toda compra, orçamento com consciência, total batendo com a nota) estão atendidos.
 
-## Próximo objetivo: não faltar nem desperdiçar
+## Objetivos
+
+Decididos em conjunto pelo Bernardo, pela Natalia e pelo Claude em dezembro de 2026. Cada um é uma issue-mãe, e as entregas são as sub-issues. A ordem viva está no [board](https://github.com/users/Bemesko/projects/2).
+
+1. **Não faltar nem desperdiçar** ([#116](https://github.com/Bemesko/grocery-ops/issues/116)): a despensa, detalhada abaixo.
+2. **Menos trabalho para registrar a compra** ([#117](https://github.com/Bemesko/grocery-ops/issues/117)): offline, código de barras, histórico por CPF.
+3. **Comprar melhor** ([#118](https://github.com/Bemesko/grocery-ops/issues/118)): ver onde o dinheiro se concentra (exageros), acompanhar o orçamento do mês e sugerir o que vale comprar em maior quantidade. Prioridade ainda a definir.
+
+Candidato futuro: alimentar o bernats-finances com o gasto de mercado.
+
+## Objetivo 1: não faltar nem desperdiçar
 
 O app sabe o que falta (a lista) e o que foi comprado, mas não o que tem em casa. A próxima fase é a **despensa**: o estoque estimado de cada item, sem contar nada.
 
@@ -42,4 +52,4 @@ A ordem viva está no [board](https://github.com/users/Bemesko/projects/2) (Area
 
 ## Fora do foco por enquanto
 
-Ordem de corredores por mercado (#16), encaixar no orçamento (#17), inflação da cesta (#18), foto e código de barras (#20), offline (#22) e importar o histórico de notas por CPF (#34). São úteis, mas não ajudam a não faltar nem desperdiçar. O histórico por CPF pode voltar se faltar histórico para as estimativas (elas precisam de 3 compras por item).
+Os objetivos 2 e 3 (#117 e #118) esperam o objetivo 1 avançar. Eles não ajudam a não faltar nem desperdiçar, exceto a sugestão de quantidade (depende da #102 e da #103). O histórico por CPF pode voltar se faltar histórico para as estimativas (elas precisam de 3 compras por item).
