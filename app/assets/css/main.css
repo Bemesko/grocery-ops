@@ -139,6 +139,28 @@ button:disabled {
   cursor: default;
 }
 
+/* Indicador de envio em andamento dentro de um botão. */
+.girando {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .girando {
+    animation-duration: 2.4s;
+  }
+}
+
 button.primario,
 .botao.primario {
   background: var(--primaria);

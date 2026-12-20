@@ -182,6 +182,7 @@
       :precisa-categoria="folha.precisaCategoria"
       :embalagem-habitual="folha.embalagemHabitual"
       :variante-sugerida="folha.variante"
+      :salvando="salvando"
       @fechar="folha = null"
       @salvar="salvarLinha"
       @remover="removerLinha"
@@ -479,9 +480,12 @@ function escolherNovo(nome: string) {
   }
 }
 
+// #111: um envio por vez; toques repetidos enquanto o primeiro não volta são ignorados.
+const salvando = ref(false)
+
 async function salvarLinha(d: DadosLinha) {
   const f = folha.value
-  if (!f || !compra.value) return
+  if (salvando.value || !f || !compra.value) return
   const corpo = {
     unidade: d.unidade,
     quantidade: d.quantidade,
@@ -493,11 +497,17 @@ async function salvarLinha(d: DadosLinha) {
     embalagem: d.embalagem,
   }
   const base = `/api/compras/${compra.value.id}/itens`
-  const ok = f.linhaId
-    ? await tentar(() => $fetch(`${base}/${f.linhaId}`, { method: 'PATCH', body: corpo }))
-    : await tentar(() =>
-        $fetch(base, { method: 'POST', body: { ...corpo, itemId: f.itemId, nome: f.nome, categoriaId: d.categoriaId } }),
-      )
+  salvando.value = true
+  let ok
+  try {
+    ok = f.linhaId
+      ? await tentar(() => $fetch(`${base}/${f.linhaId}`, { method: 'PATCH', body: corpo }))
+      : await tentar(() =>
+          $fetch(base, { method: 'POST', body: { ...corpo, itemId: f.itemId, nome: f.nome, categoriaId: d.categoriaId } }),
+        )
+  } finally {
+    salvando.value = false
+  }
   if (!ok) return
   folha.value = null
   await Promise.all([carregar(), f.nome ? recarregarItens() : null])
@@ -505,9 +515,14 @@ async function salvarLinha(d: DadosLinha) {
 
 async function removerLinha() {
   const f = folha.value
-  if (!f?.linhaId || !compra.value) return
+  if (salvando.value || !f?.linhaId || !compra.value) return
   const id = compra.value.id
-  await tentar(() => $fetch(`/api/compras/${id}/itens/${f.linhaId}`, { method: 'DELETE' }))
+  salvando.value = true
+  try {
+    await tentar(() => $fetch(`/api/compras/${id}/itens/${f.linhaId}`, { method: 'DELETE' }))
+  } finally {
+    salvando.value = false
+  }
   folha.value = null
   await carregar()
 }

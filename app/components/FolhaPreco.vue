@@ -8,7 +8,7 @@
     <form class="folha" @submit.prevent="salvar()">
       <div class="cabecalho">
         <h2>{{ titulo }}</h2>
-        <button type="button" class="icone" aria-label="Fechar" @click="pedirFechar(false)">✕</button>
+        <button type="button" class="icone" aria-label="Fechar" :disabled="salvando" @click="pedirFechar(false)">✕</button>
       </div>
 
       <p v-if="referencia" class="suave">
@@ -102,10 +102,11 @@
       </p>
 
       <div class="acoes">
-        <button type="submit" class="primario" :disabled="!valido">
-          {{ inicial ? 'Salvar' : 'Registrar' }}
+        <button type="submit" class="primario" :disabled="!valido || salvando" :aria-busy="salvando">
+          <span v-if="salvando" class="girando" aria-hidden="true" />
+          {{ salvando ? (inicial ? 'Salvando…' : 'Registrando…') : inicial ? 'Salvar' : 'Registrar' }}
         </button>
-        <button v-if="inicial" type="button" class="perigo" @click="emit('remover')">Remover</button>
+        <button v-if="inicial" type="button" class="perigo" :disabled="salvando" @click="emit('remover')">Remover</button>
       </div>
     </form>
   </div>
@@ -129,6 +130,8 @@ const props = defineProps<{
   embalagemHabitual?: Embalagem | null
   /** Variante anotada na lista: vem preenchida. */
   varianteSugerida?: string | null
+  /** Envio em andamento (#111): trava os botões e mostra o indicador. */
+  salvando?: boolean
 }>()
 const emit = defineEmits<{ salvar: [dados: DadosLinha]; remover: []; fechar: [] }>()
 
@@ -233,7 +236,7 @@ function dataCurta(dia: string) {
 }
 
 function salvar() {
-  if (!valido.value || !quantidadeAtual.value) return
+  if (props.salvando || !valido.value || !quantidadeAtual.value) return
   emit('salvar', {
     unidade: un.value,
     quantidade: Math.round(quantidadeAtual.value * 1000) / 1000,
@@ -256,6 +259,7 @@ let inicialFoto = ''
 const sujo = () => foto() !== inicialFoto
 
 function pedirFechar(fora: boolean) {
+  if (props.salvando) return
   const perguntar = fora && !props.inicial ? true : sujo()
   if (perguntar && !confirm(props.inicial ? 'Descartar as mudanças?' : 'Descartar este item?')) return
   emit('fechar')
