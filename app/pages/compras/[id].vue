@@ -120,6 +120,7 @@
         :titulo="editando.nome"
         :unidade="editando.unidade"
         :inicial="editando"
+        :salvando="salvando"
         @fechar="editando = null"
         @salvar="salvarLinha"
         @remover="removerLinha"
@@ -174,11 +175,20 @@ function editar(i: CompraItem) {
   editando.value = i
 }
 
+// #111: um envio por vez; toques repetidos enquanto o primeiro não volta são ignorados.
+const salvando = ref(false)
+
 async function salvarLinha(d: DadosLinha) {
   const linha = editando.value
-  if (!linha) return
+  if (salvando.value || !linha) return
   const { categoriaId: _c, ...corpo } = d
-  const ok = await tentar(() => $fetch(`/api/compras/${id}/itens/${linha.id}`, { method: 'PATCH', body: corpo }))
+  salvando.value = true
+  let ok
+  try {
+    ok = await tentar(() => $fetch(`/api/compras/${id}/itens/${linha.id}`, { method: 'PATCH', body: corpo }))
+  } finally {
+    salvando.value = false
+  }
   if (!ok) return
   editando.value = null
   await carregar()
@@ -186,8 +196,13 @@ async function salvarLinha(d: DadosLinha) {
 
 async function removerLinha() {
   const linha = editando.value
-  if (!linha || !confirm(`Tirar ${linha.nome} desta compra?`)) return
-  await tentar(() => $fetch(`/api/compras/${id}/itens/${linha.id}`, { method: 'DELETE' }))
+  if (salvando.value || !linha || !confirm(`Tirar ${linha.nome} desta compra?`)) return
+  salvando.value = true
+  try {
+    await tentar(() => $fetch(`/api/compras/${id}/itens/${linha.id}`, { method: 'DELETE' }))
+  } finally {
+    salvando.value = false
+  }
   editando.value = null
   await carregar()
 }

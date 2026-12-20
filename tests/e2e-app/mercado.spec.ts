@@ -181,3 +181,58 @@ test('mexer na lista durante a compra: prioridade, tirar, levar nesta ida e pôr
   await page.getByRole('button', { name: 'Registrar' }).click()
   await expect(page.locator('li.pego', { hasText: 'Chiclete' }).locator('.selo.alerta')).toHaveText('fora da lista')
 })
+
+// #111: dois toques rápidos em Registrar com a rede lenta geram uma única linha.
+test('toque duplo em Registrar com rede lenta registra uma vez só', async ({ page }) => {
+  const { id: mercadoId } = await api<{ id: number }>('POST', '/api/mercados', { nome: 'Mercado A' })
+  await api('POST', '/api/lista', { nome: 'Leite', categoriaId: CATEGORIA.laticinios })
+  await api('POST', '/api/compras', { mercadoId, levarTudo: true })
+
+  let envios = 0
+  await page.route('**/api/compras/*/itens', async (route) => {
+    if (route.request().method() === 'POST') {
+      envios++
+      await new Promise((r) => setTimeout(r, 1500))
+    }
+    await route.continue()
+  })
+
+  await page.goto('/mercado')
+  await page.locator('li.pendente', { hasText: 'Leite' }).click()
+  await page.locator('#preco').fill('4,59')
+  await page.getByRole('button', { name: 'Registrar' }).click()
+  // Indicador visível enquanto o POST não volta; o segundo toque não faz nada.
+  await expect(page.getByRole('button', { name: 'Registrando…' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Registrando…' })).toHaveAttribute('aria-busy', 'true')
+  await page.getByRole('button', { name: 'Registrando…' }).dispatchEvent('click')
+  await page.locator('form.folha').dispatchEvent('submit')
+
+  await expect(page.locator('li.pego', { hasText: 'Leite' })).toBeVisible()
+  await expect(page.locator('form.folha')).toHaveCount(0)
+  expect(envios).toBe(1)
+  await expect(page.locator('li.pego')).toHaveCount(1)
+})
+
+test('erro ao registrar mantém a folha aberta e libera novo envio', async ({ page }) => {
+  const { id: mercadoId } = await api<{ id: number }>('POST', '/api/mercados', { nome: 'Mercado A' })
+  await api('POST', '/api/lista', { nome: 'Pão', categoriaId: CATEGORIA.padaria })
+  await api('POST', '/api/compras', { mercadoId, levarTudo: true })
+
+  let falhar = true
+  await page.route('**/api/compras/*/itens', async (route) => {
+    if (route.request().method() === 'POST' && falhar) {
+      falhar = false
+      return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"falhou"}' })
+    }
+    return route.continue()
+  })
+
+  await page.goto('/mercado')
+  await page.locator('li.pendente', { hasText: 'Pão' }).click()
+  await page.locator('#preco').fill('1,00')
+  await page.getByRole('button', { name: 'Registrar' }).click()
+  await expect(page.locator('form.folha')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Registrar' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Registrar' }).click()
+  await expect(page.locator('li.pego', { hasText: 'Pão' })).toBeVisible()
+})
