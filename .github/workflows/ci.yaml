@@ -148,10 +148,8 @@ jobs:
           sudo k3s kubectl -n ci logs deployment/grocery-ops-otelcol --tail=200 || true
 
   # Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de
-  # produção, um Postgres de serviço e o HA e a SEFAZ falsos. Só na main (e sob demanda):
-  # nos PRs, rode `make integracao e2e-app` no WSL antes de abrir.
+  # produção, um Postgres de serviço e o HA e a SEFAZ falsos. Roda nos PRs, na main e sob demanda.
   app:
-    if: github.event_name != 'pull_request'
     needs: [lint]
     runs-on: ubuntu-26.04
     timeout-minutes: 25
