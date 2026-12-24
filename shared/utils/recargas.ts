@@ -110,10 +110,14 @@ export function semanasNoHorizonte(ida: string, seguintes: SemanaPlano[]): numbe
  * só caem na última semana: até a véspera dela há 800 para 4 semanas.
  */
 export function orcamentoDaSemana(saldo: number, entradas: number[]): number {
-  // TODO: o menor valor de (saldo + entradas até ali) / (semanas até ali), medido na
-  // véspera de cada entrada e no fim do horizonte. Por enquanto só divide pelas semanas, como
-  // se todo o dinheiro das próximas recargas não existisse.
-  return saldo / (entradas.length + 1)
+  let menor = Infinity
+  let total = saldo
+  for (let i = 0; i <= entradas.length; i++) {
+    const vespera = i === entradas.length || entradas[i]! > 0
+    if (vespera) menor = Math.min(menor, total / (i + 1))
+    total += entradas[i] ?? 0
+  }
+  return menor
 }
 
 /**
