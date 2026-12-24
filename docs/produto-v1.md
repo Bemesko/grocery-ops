@@ -135,7 +135,9 @@ Detalhe do item: último preço em cada mercado e as últimas compras, com a emb
 
 - Mercados: só o nome. Criados pela interface; nomes não ficam no repo. (O tipo atacado/varejo saiu: não mudava nenhuma regra.)
 - Categorias: nome e ordem (arrastar). Seed inicial, na ordem dos corredores: Hortifruti, Padaria, Frios e laticínios, Congelados, Açougue e peixaria, Mercearia, Limpeza, Utilidades do lar, Higiene pessoal, Pet, Bebidas, Outros.
-- Saldo do VR: "ajustar saldo" e histórico de ajustes. No dia 1, o ajuste registra a recarga. O ajuste tem data (padrão hoje, nunca no futuro): hoje vale a partir de agora; um dia passado vale a partir do início dele. Assim dá para registrar a recarga de um mês antigo (ex.: saldo de 1/10) e, com as compras daquele mês importadas, ver o orçamento × gasto de cada semana dele em Gastos.
+- Saldo do VR: "ajustar saldo" e histórico de ajustes. O ajuste serve para informar o saldo inicial e para corrigir: as recargas cadastradas entram sozinhas. O ajuste tem data (padrão hoje, nunca no futuro): hoje vale a partir de agora; um dia passado vale a partir do início dele. Assim dá para registrar o saldo de um mês antigo (ex.: saldo de 1/10) e, com as compras daquele mês importadas, ver o orçamento × gasto de cada semana dele em Gastos.
+- **Recargas mensais** do VR: nome, valor e dia do mês, uma para cada cartão. O valor entra no saldo no dia. Mudar o valor ou o dia não altera o que já caiu; se a do mês já caiu, a mudança vale a partir do mês seguinte. Apagar mantém o que já caiu.
+- **Recarga extra**: um valor que cai uma vez só (ex.: um retroativo), com nome e data (passada, hoje ou futura). Aparece como somada ao saldo, ainda não caída ou já incluída no último ajuste.
 - Saldo do VR também define o **dia de ir ao mercado** (padrão: sexta), usado no orçamento semanal.
 - Itens (tela própria, `/itens`): todos por categoria, com busca; seleção para mudar a categoria de vários de uma vez e para juntar vários num só (escolhendo o nome que fica); "possíveis duplicados" por nome parecido, com "são diferentes" para dispensar o par; apagar item que não está em nenhuma compra (o histórico da lista sai junto; com compras, é preciso apagar as compras antes). No detalhe do item: renomear, categoria, unidade, embalagem habitual, outros nomes e apagar.
 - Outros nomes de um item (ex.: "mandioca" para "Aipim"): a busca e a lista da Alexa acham o item por eles, e digitar um deles ao adicionar põe o item existente. Juntar dois itens guarda o nome do que some como outro nome do que fica.
@@ -148,21 +150,26 @@ Datas e semanas em `America/Sao_Paulo` (o container roda em UTC).
 
 ### Orçamento
 
-- **Ciclo**: do dia 1 ao último dia do mês (o VR recarrega no dia 1).
+- **Ciclo**: do dia 1 ao último dia do mês. Ele organiza as semanas em Gastos; o dinheiro atravessa a virada do mês.
 - **Semana**: de segunda a domingo. Uma compra feita na segunda ou na terça conta para a semana corrente; de quarta a domingo, para a semana seguinte. As compras da semana W são, então, as feitas de quarta (W − 5) a terça (W + 1).
 - **Dia preferencial** `P` (configurável, padrão sexta): o dia em que a casa costuma ir ao mercado. A semana pertence ao ciclo do mês em que cai o dia `P` da sua janela de compras.
-- **Dinheiro do mês da compra**: se a semana de uma compra é de outro ciclo, a compra conta no próprio mês (o dinheiro é o dele). No fim do mês, vai para a última semana do ciclo.
+- **Mês da compra**: se a semana de uma compra é de outro ciclo, a compra conta no próprio mês. No fim do mês, vai para a última semana do ciclo.
 - **Ida atrasada**: os dias do começo do mês cuja semana teve a ida no mês anterior (ex.: nov/2026 com sexta, de domingo 1/11 a terça 3/11, semana de 2/11 com ida em 30/10). Se há compra (finalizada ou em andamento) nesses dias, a ida do mês anterior atrasou: esses dias viram uma **semana a mais** no início do ciclo, com orçamento próprio (novembro passa de 4 para 5 semanas). Sem compra neles, não existe essa semana e os dias entram na primeira semana do mês.
-- **Saldo atual** `S` = último ajuste − compras finalizadas depois dele.
+- **Recargas**: as mensais caem no início do dia cadastrado (dias 29 a 31, em mês mais curto, no último dia); a extra, na data dela (com a data de hoje, na hora do cadastro). A recarga conta para a primeira semana cuja ida é no dia dela ou depois; a extra que já caiu, para a semana em que caiu.
+- **Saldo atual** `S` = último ajuste + recargas depois dele − compras finalizadas depois dele. Um ajuste no dia da recarga mensal (ou com a data desse dia) já a inclui.
 - `G` = todas as compras finalizadas da semana atual, inclusive as feitas antes do último ajuste.
-- `S0 = S + G`: o saldo no início da semana. O saldo pode ser ajustado em qualquer dia e os orçamentos são recalculados na hora; como `G` continua contando o que a semana já gastou, o ajuste não devolve esse dinheiro à semana atual.
-- `N` = semanas do ciclo a partir da atual, inclusive.
-- **Orçamento da semana** `B = S0 / N`. O que sobra se redistribui sozinho, porque cada semana recalcula a partir do saldo.
+- `S0 = S + G`: o saldo no início da semana (mais a recarga que ainda vai cair até a ida, menos a que caiu depois dela e conta na semana seguinte). O saldo pode ser ajustado em qualquer dia e os orçamentos são recalculados na hora; como `G` continua contando o que a semana já gastou, o ajuste não devolve esse dinheiro à semana atual.
+- **Horizonte**: as semanas que dividem o dinheiro. Vai até a véspera da última entre as próximas vezes de cada recarga mensal (cerca de um mês). A extra não o estica, porque não se repete, e só conta a partir da semana dela: as anteriores não gastam contando com ela. Sem recarga mensal, até o fim do mês.
+- **Orçamento da semana** `B` = o menor valor de `(S0 + recargas até ali) / (semanas até ali)`, medido na véspera de cada recarga e no fim do horizonte. As semanas ficam o mais iguais possível sem contar com dinheiro que ainda não caiu. Só com recarga no dia 1, ou sem nenhuma, é `S0 / semanas até o fim do mês`. O que sobra se redistribui sozinho, porque cada semana recalcula a partir do saldo. O orçamento nunca é negativo: o que falta sai das semanas seguintes.
 - **Restante** = `B − G − carrinho`.
-- **Transbordo**: se `G + carrinho > B` e `N > 1`, as próximas semanas ficam com `(S0 − G − carrinho) / (N − 1)`. Na última semana do ciclo, mostrar quanto do saldo passa para o próximo ciclo. Se `carrinho > S`, avisar que falta saldo no VR.
-- **Semana a semana (Gastos)**: com `Sf` = saldo depois do que o ciclo já gastou (último ajuste do mês − compras finalizadas depois dele), o orçamento da semana i é `(Sf + gasto da semana i em diante) / (semanas de i até o fim)`. A semana atual guarda o orçamento inteiro dela (#64), tenha ou não compra, e as semanas futuras dividem o que sobra do saldo do início dela: `(Sf + gasto da atual − máx(B, gasto da atual)) / semanas futuras`. Gasto abaixo do orçamento só passa adiante quando a semana termina (uma compra pequena antes da ida não joga o saldo nas futuras); o que passa do orçamento já sai das futuras na hora, como no transbordo do Mercado, e cada futura mostra quanto perdeu pelo estouro.
+- **Transbordo**: se `G + carrinho > B`, as próximas semanas refazem a conta com `S0 − G − carrinho`. Na última semana do mês, sem recarga mensal, mostrar quanto do saldo passa para o próximo mês. Se `carrinho > S`, avisar que falta saldo no VR.
+- **Semana a semana (Gastos)**: com `Sf` = saldo depois do que o mês já gastou, o saldo no início da semana i é `Sf + gasto da semana i em diante − recargas que contam depois dela`, e o orçamento sai dele pela mesma regra. Uma semana passada só considera as recargas mensais cadastradas até ela. A semana atual guarda o orçamento inteiro dela (#64), tenha ou não compra, e as semanas futuras dividem o que sobra do saldo do início dela depois de tirar `máx(B, gasto da atual)`. Gasto abaixo do orçamento só passa adiante quando a semana termina (uma compra pequena antes da ida não joga o saldo nas futuras); o que passa do orçamento já sai das futuras na hora, como no transbordo do Mercado, e cada futura mostra quanto perdeu pelo estouro.
 
-Exemplo (novembro/2026, sexta): as idas são nos dias 6, 13, 20 e 27; a de sexta 27 vale para a semana de 30/11 e sai do saldo de novembro; uma compra no domingo dia 1 é uma ida atrasada (a de 30/10): vira a semana de 2/11 e novembro fica com 5 semanas. No domingo dia 8, com R$ 660 de saldo depois de R$ 135,01 gastos na ida de sexta 6, a semana de 9/11 guarda R$ 198,75 (`795,01 / 4`) e as 3 seguintes também ficam com R$ 198,75; só o cabeçalho do Mercado mostra o transbordo ao vivo (`(S0 − G − carrinho) / (N − 1)`).
+- **Meses futuros (Gastos)**: simulados do saldo de hoje até o mês, com cada semana gastando o próprio orçamento e as recargas caindo nos seus dias.
+
+Exemplo com duas recargas (R$ 800 no dia 1 e R$ 800 no dia 23, ida na sexta, sem sobra em 1/1/2027): as idas de 1 a 22/1 ficam com R$ 200, porque a outra recarga ainda não caiu; de 29/1 em diante, todas ficam com R$ 400. Um extra de R$ 1.000 em 29/1 leva as 4 semanas a partir dali a R$ 650, e depois elas voltam a R$ 400.
+
+Exemplo sem recarga cadastrada (novembro/2026, sexta): as idas são nos dias 6, 13, 20 e 27; a de sexta 27 vale para a semana de 30/11 e sai do saldo de novembro; uma compra no domingo dia 1 é uma ida atrasada (a de 30/10): vira a semana de 2/11 e novembro fica com 5 semanas. No domingo dia 8, com R$ 660 de saldo depois de R$ 135,01 gastos na ida de sexta 6, a semana de 9/11 guarda R$ 198,75 (`795,01 / 4`) e as 3 seguintes também ficam com R$ 198,75; só o cabeçalho do Mercado mostra o transbordo ao vivo (`(S0 − G − carrinho) / (N − 1)`).
 
 ### Estimativas
 
@@ -216,6 +223,8 @@ item_codigo    mercado_id, codigo, item_id  -- pares confirmados, por mercado
 item_alias     alias_normalizado (único), alias, item_id  -- outros nomes do item
 alexa_importado uid (do item no Home Assistant), lista_item_id, importado_em, concluido_no_ha
 saldo_ajuste   id, em (timestamp), saldo_centavos
+recarga        id, nome, valor_centavos, dia (1–31), desde, ate (nulo = em vigor)  -- editar abre outra linha
+recarga_extra  id, nome, valor_centavos, em (timestamp)
 configuracao   chave, valor (jsonb)  -- dia_preferido: 0 = segunda … 6 = domingo
 importacao     id, arquivo, criada_em
 ```
@@ -263,4 +272,4 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 - **Migrações**: SQL versionado em [server/db/migracoes.ts](../server/db/migracoes.ts), aplicado na subida com advisory lock. O driver é o `postgres` (porsager), sem ORM.
 - **Desenvolvimento local**: `make db` sobe um Postgres em container; `make dev` e `make run` apontam para ele.
 - **Busca de nomes parecidos**: roda no cliente sobre a lista completa de itens ([shared/utils/busca.ts](../shared/utils/busca.ts)), sem extensão no Postgres.
-- **API**: rotas REST em `server/api` por recurso (`lista`, `itens`, `compras`, `mercados`, `categorias`, `saldo`, `gastos`, `importacao`). Estimativas e saldo saem do servidor; a projeção do orçamento ([shared/utils/budget.ts](../shared/utils/budget.ts)) roda nos dois lados, para o mercado atualizar a cada item.
+- **API**: rotas REST em `server/api` por recurso (`lista`, `itens`, `compras`, `mercados`, `categorias`, `saldo`, `recargas`, `gastos`, `importacao`). Estimativas e saldo saem do servidor; a projeção do orçamento ([shared/utils/budget.ts](../shared/utils/budget.ts)) roda nos dois lados, para o mercado atualizar a cada item.

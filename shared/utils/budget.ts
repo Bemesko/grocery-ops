@@ -1,13 +1,28 @@
 // Regras de budget de docs/produto-v1.md ("Orçamento"). O servidor monta a base (saldo e
 // semana); o front projeta o efeito de uma compra a cada item registrado.
+import {
+  idaDa,
+  ocorrencias,
+  orcamentoNoPlano,
+  semanaDaEntrada,
+  semanasNoHorizonte,
+  simularSemanas,
+  type Entrada,
+  type RecargaMensal,
+  type SemanaPlano,
+} from './recargas.ts'
+import { somarDias, type SemanaBudget } from './datas.ts'
 
 export interface BaseBudget {
   configurado: boolean
-  /** Saldo atual do VR: último ajuste − compras finalizadas depois dele. */
+  /** Saldo atual do VR: último ajuste + recargas − compras finalizadas depois dele. */
   saldo: number
   /** Compras finalizadas que contam para a semana atual. */
   gastoPeriodo: number
-  /** saldo + gastoPeriodo: o saldo no início da semana. */
+  /**
+   * O que há para a semana atual: saldo + gastoPeriodo, mais a recarga que cai até a ida e
+   * menos a que caiu depois dela (conta na semana seguinte).
+   */
   saldoInicioPeriodo: number
   /** Segunda-feira da semana atual (seg–dom). */
   semana: string
@@ -16,10 +31,8 @@ export interface BaseBudget {
   fim: string
   /** Dia preferencial de ir ao mercado para a semana atual. */
   diaPreferido: string
-  /** Último dia do ciclo do VR (o dia 1 seguinte recarrega). */
-  fimCiclo: string
-  /** Semanas do ciclo a partir da atual, inclusive. */
-  semanasRestantes: number
+  /** Semanas depois da atual, com as recargas de cada uma. Sem recarga mensal, até o fim do mês. */
+  proximas: SemanaPlano[]
 }
 
 export interface ProjecaoBudget {
@@ -27,33 +40,39 @@ export interface ProjecaoBudget {
   usado: number
   restante: number
   excedeu: boolean
-  /** Budget de cada semana que falta se a atual gastar exatamente o budget. */
+  /** Budget da próxima semana se a atual gastar exatamente o budget. */
   semanalNormal: number | null
-  /** Budget de cada semana que falta depois desta, gastando `usado`. */
+  /** Budget da próxima semana gastando `usado` nesta. */
   proximasSemanas: number | null
+  /** Quantas semanas seguidas ficam com `proximasSemanas`. */
   semanasDepois: number
   saldoApos: number
   faltaSaldo: boolean
+  /** Última semana do mês, sem recarga mensal cadastrada. */
   ultimoPeriodo: boolean
 }
 
 /** `compra`: total da compra em andamento (ainda fora de gastoPeriodo). */
 export function projetarBudget(b: BaseBudget, compra = 0): ProjecaoBudget {
-  const n = Math.max(1, b.semanasRestantes)
-  const budget = Math.round(b.saldoInicioPeriodo / n)
+  const { proximas } = b
+  const budget = Math.round(orcamentoNoPlano(b.saldoInicioPeriodo, idaDa(b), proximas))
   const usado = b.gastoPeriodo + compra
-  const depois = n - 1
+  const depois = simularSemanas(b.saldoInicioPeriodo - usado, proximas).map(Math.round)
+  const normal = simularSemanas(b.saldoInicioPeriodo - budget, proximas).map(Math.round)
+  // Semanas seguidas no mesmo valor (a menos do centavo do arredondamento), no horizonte da próxima.
+  const iguais = proximas.length ? depois.slice(0, 1 + semanasNoHorizonte(proximas[0]!.ida, proximas.slice(1))) : []
+  const outra = iguais.findIndex((v) => Math.abs(v - iguais[0]!) > 1)
   return {
     budget,
     usado,
     restante: budget - usado,
     excedeu: usado > budget,
-    semanalNormal: depois > 0 ? budget : null,
-    proximasSemanas: depois > 0 ? Math.round((b.saldoInicioPeriodo - usado) / depois) : null,
-    semanasDepois: depois,
+    semanalNormal: normal[0] ?? null,
+    proximasSemanas: depois[0] ?? null,
+    semanasDepois: outra < 0 ? iguais.length : outra,
     saldoApos: b.saldo - compra,
     faltaSaldo: compra > b.saldo,
-    ultimoPeriodo: depois <= 0,
+    ultimoPeriodo: !proximas.length,
   }
 }
 
@@ -64,52 +83,107 @@ export interface SemanaEvolucao {
   diaPreferido: string
   /** Semana da ida atrasada do mês anterior (compra entre o dia 1 e a primeira janela). */
   atrasada?: boolean
-  /** Budget da semana pelo saldo do ciclo; null se o ciclo não tem ajuste de saldo. */
+  /** Budget da semana pelo saldo e pelas recargas; null sem saldo conhecido no mês. */
   budget: number | null
   gasto: number
   situacao: 'passada' | 'atual' | 'futura'
   /** Só em semana futura: quanto ela perdeu porque a semana atual passou do orçamento. */
   repassado?: number
+  /** Recargas que entram nesta semana. */
+  recargas?: Entrada[]
+}
+
+/** O que vem depois do mês e as recargas, para dividir o dinheiro além do fim do mês. */
+export interface PlanoRecargas {
+  /** Semanas dos meses seguintes. */
+  depois: SemanaBudget[]
+  mensais: RecargaMensal[]
+  /** Recargas (mensais e extras) que caíram ou vão cair nas semanas do mês e de `depois`. */
+  entradas: Entrada[]
+}
+
+/** Plano das semanas, com as entradas na semana em que contam. */
+export function planoDasSemanas(semanas: SemanaBudget[], entradas: Entrada[], hoje: string): SemanaPlano[] {
+  const plano: SemanaPlano[] = semanas.map((s) => ({ ida: idaDa(s), entradas: [] }))
+  for (const e of entradas) plano[semanaDaEntrada(semanas, e, hoje)]?.entradas.push(e)
+  return plano
 }
 
 /**
- * Budget × gasto de cada semana de um ciclo. O saldo no início de cada semana é reconstruído
- * de trás para frente: `saldoFim` (saldo depois de todas as compras do ciclo até agora) mais
- * o que foi gasto da semana em diante. Assim o mês passado é visto com o saldo corrigido
- * pelos ajustes, e a semana atual bate com o cabeçalho da lista.
+ * O que havia para gastar no início da semana `i`. `saldo` já tem as recargas caídas até
+ * `ate`: saem as que contam em semanas depois de `i` e entram as que ainda vão cair até ela.
+ */
+export function saldoDaSemana(saldo: number, gastoDali: number, plano: SemanaPlano[], entradas: Entrada[], i: number, ate: string) {
+  const ateAqui = new Set(plano.slice(0, i + 1).flatMap((s) => s.entradas))
+  let total = saldo + gastoDali
+  for (const e of entradas) {
+    if (e.dia <= ate && !ateAqui.has(e)) total -= e.valor
+    if (e.dia > ate && ateAqui.has(e)) total += e.valor
+  }
+  return total
+}
+
+/**
+ * Budget × gasto de cada semana de um mês. O saldo no início de cada semana é reconstruído
+ * de trás para frente: `saldoFim` (saldo depois de todas as compras do mês até agora) mais o
+ * que foi gasto da semana em diante, menos as recargas que contam depois dela. Assim o mês
+ * passado é visto com o saldo corrigido pelos ajustes, e a semana atual bate com o cabeçalho
+ * da lista. Uma semana passada só conhece as recargas mensais cadastradas até ela.
  */
 export function evolucaoSemanas(
-  semanas: { segunda: string; inicio: string; fim: string; diaPreferido: string; atrasada?: boolean }[],
+  semanas: SemanaBudget[],
   gastoPorSemana: Map<string, number>,
   saldoFim: number | null,
   hoje: string,
+  { depois, mensais, entradas }: PlanoRecargas = { depois: [], mensais: [], entradas: [] },
 ): SemanaEvolucao[] {
   const situacao = (s: { inicio: string; fim: string }) =>
     s.fim < hoje ? 'passada' : s.inicio > hoje ? 'futura' : 'atual'
+  const todas = [...semanas, ...depois]
+  const plano = planoDasSemanas(todas, entradas, hoje)
+  const fimMes = semanas.at(-1)!.fim
+  const ate = fimMes < hoje ? fimMes : hoje
+
+  /** Semanas depois de `i` como elas eram vistas na semana passada `i`. */
+  const vistasDe = (i: number): SemanaPlano[] => {
+    const s = semanas[i]!
+    const conhecidas = mensais
+      .filter((r) => r.desde <= s.fim && (r.ate === null || r.ate >= s.fim))
+      .flatMap((r) => ocorrencias(r, somarDias(idaDa(s), 1), todas.at(-1)!.fim, true))
+    return planoDasSemanas(todas, conhecidas, hoje).slice(i + 1)
+  }
+
   let gastoDali = 0
   const resultado: SemanaEvolucao[] = []
   for (let i = semanas.length - 1; i >= 0; i--) {
     const s = semanas[i]!
     const gasto = gastoPorSemana.get(s.segunda) ?? 0
     gastoDali += gasto
-    const budget = saldoFim === null ? null : Math.round((saldoFim + gastoDali) / (semanas.length - i))
-    resultado.unshift({ ...s, budget, gasto, situacao: situacao(s) })
+    let budget: number | null = null
+    if (saldoFim !== null) {
+      const seguintes = situacao(s) === 'passada' ? vistasDe(i) : plano.slice(i + 1)
+      const saldo = saldoDaSemana(saldoFim, gastoDali, plano, entradas, i, ate)
+      budget = Math.round(orcamentoNoPlano(saldo, idaDa(s), seguintes))
+    }
+    const recargas = plano[i]!.entradas
+    resultado.unshift({ ...s, budget, gasto, situacao: situacao(s), ...(recargas.length ? { recargas } : {}) })
   }
   // A semana atual guarda o orçamento inteiro dela (#64): uma compra pequena antes da ida
   // principal não pode jogar o saldo todo nas semanas futuras. Se ela passa do orçamento, o
   // excedente já sai das futuras, como no transbordo do Mercado (`projetarBudget`). Elas
-  // dividem o saldo do início da semana atual depois de reservar o maior entre orçamento e gasto.
-  const futuras = resultado.filter((s) => s.situacao === 'futura')
-  const atual = resultado.find((s) => s.situacao === 'atual')
-  if (saldoFim !== null && futuras.length) {
-    const orcamento = atual?.budget ?? 0
-    const gasto = atual?.gasto ?? 0
-    const saldoDeAtual = saldoFim + gasto
-    const semEstouro = Math.round((saldoDeAtual - orcamento) / futuras.length)
-    for (const s of futuras) {
-      s.budget = Math.round((saldoDeAtual - Math.max(orcamento, gasto)) / futuras.length)
-      if (gasto > orcamento) s.repassado = semEstouro - s.budget
-    }
+  // dividem o que sobra depois de reservar o maior entre orçamento e gasto.
+  const atual = resultado.findIndex((s) => s.situacao === 'atual')
+  if (saldoFim !== null && atual >= 0) {
+    const { budget, gasto } = resultado[atual]!
+    const saldo = saldoDaSemana(saldoFim, gasto, plano, entradas, atual, ate)
+    const seguintes = plano.slice(atual + 1)
+    const semEstouro = simularSemanas(saldo - budget!, seguintes)
+    const budgets = simularSemanas(saldo - Math.max(budget!, gasto), seguintes)
+    resultado.slice(atual + 1).forEach((s, i) => {
+      s.budget = Math.round(budgets[i]!)
+      const perdeu = Math.round(semEstouro[i]!) - s.budget
+      if (gasto > budget! && perdeu > 0) s.repassado = perdeu
+    })
   }
   return resultado
 }

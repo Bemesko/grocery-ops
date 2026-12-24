@@ -117,7 +117,7 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
   `
 
   // Semana a semana só para um mês: o passado e o atual pelo que foi gasto; os futuros (até
-  // 12 meses) pela projeção da recarga mensal.
+  // 12 meses) pela projeção do saldo e das recargas.
   let semanas: Gastos['semanas'] = null
   let saldo: number | null = null
   let projecao = false
@@ -128,9 +128,9 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
       saldo = r.saldo
     } else if (periodo <= somarMeses(mesAtual, 12)) {
       projecao = true
-      const recarga = await recargaMensal(sql)
-      semanas = await semanasProjetadas(sql, periodo, recarga)
-      saldo = recarga
+      const r = await semanasProjetadas(sql, periodo, hoje)
+      semanas = r.semanas
+      saldo = r.saldo
     }
   }
 

@@ -56,7 +56,7 @@
           (era {{ formatarDinheiro(projecao.semanalNormal) }})
         </p>
         <p v-else-if="projecao?.excedeu" class="aviso alerta">
-          Último período do mês: sobram {{ formatarDinheiro(projecao.saldoApos) }} de saldo para o próximo ciclo.
+          Última semana do mês: sobram {{ formatarDinheiro(projecao.saldoApos) }} de saldo para o próximo.
         </p>
         <p v-else-if="previsao?.excedeu && previsao.proximasSemanas !== null" class="aviso info">
           Pela estimativa, a lista toda passa do orçamento: próximas semanas ficariam com

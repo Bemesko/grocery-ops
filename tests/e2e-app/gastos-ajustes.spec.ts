@@ -42,6 +42,42 @@ test('saldo com data passada (#13): registra no dia escolhido', async ({ page })
   await expect(page.getByLabel('Dia do saldo')).toHaveValue(hoje)
 })
 
+test('duas recargas mensais e uma extra: saldo, próxima data e projeção', async ({ page }) => {
+  await api('POST', '/api/saldo', { saldo: 50_000 })
+  await page.goto('/ajustes')
+  await page.waitForLoadState('networkidle')
+  const saldo = page.locator('#saldo')
+  for (const [nome, valor, dia] of [
+    ['VR A', '800,00', '1'],
+    ['VR B', '700,00', '23'],
+  ] as const) {
+    await page.getByLabel('Nome da recarga', { exact: true }).fill(nome)
+    await page.getByLabel('Valor da recarga', { exact: true }).fill(valor)
+    await page.getByLabel('Dia da recarga', { exact: true }).fill(dia)
+    await page.getByRole('button', { name: 'Adicionar recarga' }).click()
+    await expect(page.getByRole('list', { name: 'Recargas mensais' })).toContainText(nome)
+  }
+  await expect(page.getByRole('list', { name: 'Recargas mensais' })).toContainText(/todo dia 23 · próxima em 23\/\d\d/)
+
+  await page.getByRole('button', { name: 'Editar recarga VR B' }).click()
+  await page.getByLabel('Valor da recarga', { exact: true }).fill('900,00')
+  await page.getByRole('button', { name: 'Salvar recarga' }).click()
+  await expect(page.getByRole('list', { name: 'Recargas mensais' })).toContainText('R$ 900,00')
+
+  // A extra de hoje soma, mesmo com o saldo ajustado há pouco.
+  await page.getByLabel('Nome da recarga extra').fill('Retroativo')
+  await page.getByLabel('Valor da recarga extra').fill('400,00')
+  await page.getByRole('button', { name: 'Adicionar extra' }).click()
+  await expect(page.getByRole('list', { name: 'Recargas extras' })).toContainText('somada ao saldo')
+  await expect(saldo.locator('.linha').first()).toContainText('R$ 900,00')
+
+  await page.goto('/gastos')
+  await expect(page.locator('main')).toContainText('(Retroativo)')
+  await page.getByRole('button', { name: 'Próximo período' }).click()
+  await expect(page.locator('main')).toContainText('R$ 1.700,00 de recargas')
+  await expect(page.locator('main')).toContainText('(VR B)')
+})
+
 test('gastos do mês por categoria', async ({ page }) => {
   await compraFinalizada('Detergente', 2_500, 7)
   await compraFinalizada('Arroz', 1_000, CATEGORIA.mercearia)
