@@ -1,12 +1,12 @@
 import {
   evolucaoSemanas,
   planoDasSemanas,
+  planoDoMes,
   saldoDaSemana,
   type BaseBudget,
   type PlanoRecargas,
   type SemanaEvolucao,
 } from '../../shared/utils/budget'
-import { somarMeses } from '../../shared/utils/periodos'
 import type { Sql } from './db'
 
 /**
@@ -25,26 +25,9 @@ export async function semanasComAtraso(sql: Sql, mes: string) {
   return semanasDoCiclo(mes, p, Boolean(compra))
 }
 
-// Meses depois do mostrado que entram no plano: a última semana dele divide o dinheiro até
-// quase o fim do mês seguinte, e uma recarga do fim desse mês pode contar no outro.
-const MESES_DE_PLANO = 3
-
-/** Recargas e semanas seguintes do mês, até `ultimo` (AAAA-MM) mais a folga do plano. */
-async function planoDoMes(sql: Sql, mes: string, ultimo = mes): Promise<PlanoRecargas> {
-  const p = await diaPreferido(sql)
+async function lerPlano(sql: Sql, mes: string, ultimo = mes): Promise<PlanoRecargas> {
   const { mensais, extras } = await lerRecargas(sql)
-  // Depois da última ida do mês anterior: a recarga entre ela e o dia 1 conta neste mês.
-  const de = somarDias(semanasDoCiclo(somarMeses(mes, -1), p).at(-1)!.diaPreferido, 1)
-  const depois: PlanoRecargas['depois'] = []
-  if (mensais.some((r) => r.ate === null || r.ate >= de)) {
-    const fim = somarMeses(ultimo, MESES_DE_PLANO)
-    for (let m = somarMeses(mes, 1); m <= fim; m = somarMeses(m, 1)) depois.push(...semanasDoCiclo(m, p))
-  }
-  const ate = depois.at(-1)?.fim ?? ultimoDiaDoMes(`${mes}-01`)
-  // As extras contam na semana em que caem; as do mês anterior já ficaram nele.
-  const doMes = extras.map(entradaDaExtra).filter((e) => e.dia >= `${mes}-01` && e.dia <= ate)
-  const entradas = [...mensais.flatMap((r) => ocorrencias(r, de, ate)), ...doMes].sort((a, b) => a.dia.localeCompare(b.dia))
-  return { depois, mensais, entradas }
+  return planoDoMes(mes, await diaPreferido(sql), { mensais, extras: extras.map(entradaDaExtra) }, ultimo)
 }
 
 /**
@@ -60,7 +43,7 @@ export async function baseBudget(sql: Sql, hoje = hojeSP()): Promise<BaseBudget>
   const semanas = await semanasComAtraso(sql, mes)
   const i = semanas.findIndex((s) => s.inicio <= hoje && hoje <= s.fim)
   const s = semanas[i]!
-  const { depois, entradas } = await planoDoMes(sql, mes)
+  const { depois, entradas } = await lerPlano(sql, mes)
   const plano = planoDasSemanas([...semanas, ...depois], entradas, hoje)
   const semana = {
     semana: s.segunda,
@@ -119,7 +102,7 @@ export async function semanasDoMes(sql: Sql, mes: string, hoje = hojeSP()) {
     const s = semanas.find((x) => x.inicio <= (d.data as string) && (d.data as string) <= x.fim)!
     gastoPorSemana.set(s.segunda, (gastoPorSemana.get(s.segunda) ?? 0) + (d.total as number))
   }
-  const plano = await planoDoMes(sql, mes)
+  const plano = await lerPlano(sql, mes)
   const comRecarga =
     plano.mensais.some((r) => r.desde <= fim && (r.ate === null || r.ate >= inicio)) ||
     plano.entradas.some((e) => e.recarga === null && e.dia <= fim)
@@ -149,7 +132,7 @@ export async function semanasDoMes(sql: Sql, mes: string, hoje = hojeSP()) {
 export async function semanasProjetadas(sql: Sql, mes: string, hoje = hojeSP()) {
   const semanas = semanasDoCiclo(mes, await diaPreferido(sql))
   const mesAtual = hoje.slice(0, 7)
-  const { depois, mensais, entradas } = await planoDoMes(sql, mesAtual, mes)
+  const { depois, mensais, entradas } = await lerPlano(sql, mesAtual, mes)
   const futura = (s: (typeof semanas)[number], budget: number | null): SemanaEvolucao => ({
     ...s,
     budget,

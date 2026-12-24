@@ -11,7 +11,8 @@ import {
   type RecargaMensal,
   type SemanaPlano,
 } from './recargas.ts'
-import { somarDias, type SemanaBudget } from './datas.ts'
+import { semanasDoCiclo, somarDias, ultimoDiaDoMes, type SemanaBudget } from './datas.ts'
+import { somarMeses } from './periodos.ts'
 
 export interface BaseBudget {
   configurado: boolean
@@ -100,6 +101,34 @@ export interface PlanoRecargas {
   mensais: RecargaMensal[]
   /** Recargas (mensais e extras) que caíram ou vão cair nas semanas do mês e de `depois`. */
   entradas: Entrada[]
+}
+
+// Meses depois do mostrado que entram no plano: a última semana dele divide o dinheiro até
+// quase o fim do mês seguinte, e uma recarga do fim desse mês pode contar no outro.
+const MESES_DE_PLANO = 3
+
+/**
+ * Recargas e semanas seguintes do mês (AAAA-MM), até `ultimo` mais a folga do plano. `p`: dia
+ * preferencial de ir ao mercado.
+ */
+export function planoDoMes(
+  mes: string,
+  p: number,
+  { mensais, extras }: { mensais: RecargaMensal[]; extras: Entrada[] },
+  ultimo = mes,
+): PlanoRecargas {
+  // Depois da última ida do mês anterior: a recarga entre ela e o dia 1 conta neste mês.
+  const de = somarDias(semanasDoCiclo(somarMeses(mes, -1), p).at(-1)!.diaPreferido, 1)
+  const depois: SemanaBudget[] = []
+  if (mensais.some((r) => r.ate === null || r.ate >= de)) {
+    const fim = somarMeses(ultimo, MESES_DE_PLANO)
+    for (let m = somarMeses(mes, 1); m <= fim; m = somarMeses(m, 1)) depois.push(...semanasDoCiclo(m, p))
+  }
+  const ate = depois.at(-1)?.fim ?? ultimoDiaDoMes(`${mes}-01`)
+  // As extras contam na semana em que caem; as do mês anterior já ficaram nele.
+  const doMes = extras.filter((e) => e.dia >= `${mes}-01` && e.dia <= ate)
+  const entradas = [...mensais.flatMap((r) => ocorrencias(r, de, ate)), ...doMes].sort((a, b) => a.dia.localeCompare(b.dia))
+  return { depois, mensais, entradas }
 }
 
 /** Plano das semanas, com as entradas na semana em que contam. */
