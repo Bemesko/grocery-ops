@@ -9,7 +9,7 @@ A lista de compras e os preços do mercado se informam. A lista diz o que compra
 - Uma casa, duas pessoas. As duas anotam na lista durante a semana, cada uma no seu celular; no mercado, só uma usa o app.
 - Todo o gasto de mercado é pago com VR. Todos os VRs recarregam no dia 1 do mês.
 - Dois mercados regulares: um atacado e um com mais variedade. Comparar preços entre eles ajuda a decidir aonde ir.
-- O mercado tem sinal de celular: offline não é prioridade.
+- O mercado costuma ter sinal, mas o servidor (em casa) pode cair no meio da compra: Lista e Mercado funcionam sem ele (ver "Sem conexão").
 - Sem login: a tailnet já controla quem acessa, e a lista é única da casa.
 
 ## Critérios de sucesso
@@ -26,7 +26,7 @@ Etapas, na ordem do uso: **Anotar → Preparar a ida → No mercado → Fechar a
 | --- | --- | --- | --- | --- |
 | Anotar | item genérico com sugestão de nomes já usados; categoria lembrada; prioritário em 1 toque; sincronização entre celulares | | | sugestão de itens pelo padrão de recompra (feita, #19) |
 | Preparar a ida | seleção "nesta ida"; estimativa por mercado lado a lado; orçamento restante | comparação por tamanho de embalagem (R$/kg, R$/L) | assistente "encaixar no orçamento" | |
-| No mercado | lista por corredor; registrar preço com 1 toque se não mudou; R$/kg + peso; ↑↓; item fora da lista; total vs orçamento; transbordo | | ordem de corredores por mercado | foto da etiqueta; código de barras; offline |
+| No mercado | lista por corredor; registrar preço com 1 toque se não mudou; R$/kg + peso; ↑↓; item fora da lista; total vs orçamento; transbordo | | ordem de corredores por mercado | foto da etiqueta; código de barras; offline (feito, #22) |
 | Fechar a compra | total da nota; resumo da compra | leitura do QR da NFC-e (SC), conferência do total e casamento dos itens da nota com os anotados; compra só pela nota | | outros estabelecimentos pagos com VR |
 | Analisar | gasto do mês; itens que mais pesaram; gasto por categoria; histórico de preço do item; importação de histórico (CSV) | | evolução de preço; inflação da cesta | |
 
@@ -49,6 +49,20 @@ Etapas, na ordem do uso: **Anotar → Preparar a ida → No mercado → Fechar a
   - Aparece quando, até a **próxima ida ao mercado** (o dia preferencial, ver "Orçamento"), o item chega a 80% da duração. Deixa de aparecer passadas 3 durações sem comprar (saiu da rotina).
   - Mostra no máximo 8, os mais atrasados primeiro. As constantes ficam em `shared/utils/recompra.ts`.
 - Sincronização: a tela refaz a busca a cada 5 s enquanto está visível e ao voltar o foco. Sem tempo real na v1; a última escrita vale.
+
+### Sem conexão
+
+Lista e Mercado funcionam com o servidor fora, o banco fora ou sem sinal (#22): consultar e mudar a lista, preparar a ida, começar a compra, registrar e corrigir preços com total e orçamento, finalizar e cancelar.
+
+- O caminho é o mesmo com e sem conexão: cada toque é guardado no celular, aparece na hora e é enviado em seguida. Sem servidor, uma faixa diz quantas mudanças estão guardadas; elas vão sozinhas quando ele volta, com o app aberto.
+- Cada mudança vale uma vez só, mesmo se a resposta se perder e ela for reenviada.
+- Vale a hora do toque: uma compra feita na quinta e enviada na sexta fica na quinta, na semana certa do orçamento, e não desconta de um saldo informado depois dela.
+- Compra finalizada sem conexão: um cartão com total, itens e o que resta da semana; o resumo completo abre depois do envio.
+- **Outra compra em andamento** no outro celular: as duas ficam separadas. A feita sem conexão entra pronta se já terminou; senão espera no celular, com aviso, até ela ou a outra terminar.
+- **Recusas** (ex.: a compra foi cancelada no outro celular): o que tem preço digitado fica em Ajustes → "Envio pendente", para tentar de novo ou descartar; o que o outro celular já resolveu na lista some. A regra é `aoRecusar`, em `shared/utils/offline.ts`.
+- **Login vencido**: o app abre do cache, então não passa pelo login do cluster; a faixa mostra "Entrar de novo".
+- Precisam do servidor: ler a nota (dá para ler depois, na compra), mudar nome e categoria de um item, adiar sugestão, Gastos, Compras, Itens e Ajustes.
+- É preciso abrir o app uma vez com conexão em cada celular. No iPhone, instalado na Tela de Início: sem isso o iOS apaga os dados depois de 7 dias sem uso.
 
 ### Lista da Alexa
 
@@ -254,7 +268,7 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 - **Sugestão de itens pelo padrão de recompra** (feita, #19): ver "Lista (anotar)".
 - **Próxima fase: despensa** (não faltar nem desperdiçar), ver [produto.md](produto.md).
 - **v2**: ordem de corredores por mercado; assistente "encaixar no orçamento"; evolução de preço e inflação da cesta (por kg/L quando houver embalagem).
-- **v3**: foto da etiqueta e código de barras; outros estabelecimentos pagos com VR (padaria, açougue, sacolão); modo offline.
+- **v3**: foto da etiqueta e código de barras; outros estabelecimentos pagos com VR (padaria, açougue, sacolão).
 
 ## Decisões técnicas
 

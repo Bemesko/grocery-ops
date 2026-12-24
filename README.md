@@ -9,6 +9,7 @@ PWA de lista de compras e acompanhamento do carrinho no mercado. Roda no cluster
 - **Nuxt 4 como monolito:** SPA (`ssr: false`) e API (Nitro, `server/api`) no mesmo processo Node e na mesma imagem.
 - **PWA** com [`@vite-pwa/nuxt`](https://vite-pwa-org.netlify.app/frameworks/nuxt):
   - manifest e service worker com precache da casca (abre sem sinal no mercado);
+  - Lista e Mercado funcionam sem o servidor: os dados ficam no celular e as mudanças são enviadas quando ele volta ([docs/produto-v1.md](docs/produto-v1.md), "Sem conexão");
   - ícones gerados no build a partir de [`public/icon.svg`](public/icon.svg).
 - **Postgres** qualquer, via `DATABASE_URL`; o schema é migrado pelo app na subida ([server/db/migracoes.ts](server/db/migracoes.ts)). No cluster ele vem do CloudNativePG, por um componente opcional do kustomize.
 - **OpenTelemetry**: traces (HTTP da API e cada consulta ao Postgres) e métricas (HTTP, runtime do Node e de negócio: compras, valor, itens do carrinho) por OTLP. O SDK fica em [otel/](otel/instrumentation.mjs) e só liga com `OTEL_EXPORTER_OTLP_ENDPOINT`. Logs saem em JSON no stdout com `trace_id`.
@@ -46,7 +47,7 @@ O service worker só é gerado no build de produção. Para testar a instalaçã
 | --- | --- | --- | --- |
 | Unitários | `make unit` (dentro do `make test`) | todo PR (`lint`) | regras puras: orçamento, embalagem, NFC-e, casamento, Alexa |
 | Integração e contrato | `make integracao` | PRs e `main` (job `app`) | API real + Postgres; contrato das respostas com o front ([shared/contratos/api.ts](shared/contratos/api.ts), `zod`) e com o Home Assistant e a SEFAZ falsos |
-| Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, nota fiscal, gastos e ajustes |
+| Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, sem conexão, nota fiscal, gastos e ajustes |
 | Cluster | `e2e` do CI | todo PR | k3s com o overlay `ci`, `/healthz`, banco e telemetria |
 
 Integração e Playwright sobem o build de produção (`.output`) com um banco novo e o HA e a SEFAZ falsos ([tests/apoio](tests/apoio)). Eles precisam do Postgres do `make db`:
