@@ -1,7 +1,7 @@
 <template>
   <NuxtPwaManifest />
   <NuxtPwaAssets />
-  <FaixaSemBanco />
+  <FaixaConexao />
   <NuxtPage :page-key="(r) => r.fullPath" />
   <NavInferior />
   <Transition name="aviso">

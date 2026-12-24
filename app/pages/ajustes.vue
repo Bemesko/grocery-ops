@@ -5,6 +5,8 @@
       <OlhoValores />
     </header>
 
+    <EnvioPendente />
+
     <!-- Saldo do VR -->
     <section id="saldo">
       <h2>Saldo do VR</h2>

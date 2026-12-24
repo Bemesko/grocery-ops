@@ -22,13 +22,17 @@ export function avisar(texto: string, tipo: Aviso['tipo'] = 'info', acao?: Aviso
   )
 }
 
+/** Sem resposta do servidor: falta de rede, queda ou o redirecionamento do login (sem status). */
+const semResposta = (e: unknown) => (e as Error)?.name === 'FetchError' && !(e as { status?: number }).status
+
+/** O proxy na frente do app responde, mas o app não (502, 503, 504), ou o app está sem banco. */
+const servidorFora = (e: unknown) => ehSemBanco(e) || [502, 503, 504].includes((e as { status?: number })?.status ?? 0)
+
 export function mensagemErro(e: unknown): string {
+  if (semResposta(e)) return 'Sem conexão com o servidor'
   const dados = (e as { data?: { message?: string } })?.data
   return dados?.message ?? (e as Error)?.message ?? 'Algo deu errado'
 }
-
-/** O servidor está no ar, mas sem banco: a faixa fixa do app.vue fica visível. */
-export const useSemBanco = () => useState<boolean>('sem-banco', () => false)
 
 /** 503 marcado pela API (`data.semBanco`, veja server/utils/db.ts). */
 export function ehSemBanco(e: unknown): boolean {
@@ -36,27 +40,34 @@ export function ehSemBanco(e: unknown): boolean {
   return Boolean(corpo?.data?.semBanco)
 }
 
+/** A tela atual pediu algo e o servidor não estava lá: recarrega quando ele volta (FaixaConexao). */
+export const useFalhouSemServidor = () => useState<boolean>('falhou-sem-servidor', () => false)
+
 /**
- * Executa uma ação da API. Erro comum vira um aviso; falta de banco liga a faixa fixa
- * (sem repetir o erro a cada ação). Devolve undefined se falhou.
+ * Executa uma ação que precisa do servidor. Erro comum vira um aviso; servidor fora liga a faixa
+ * fixa. Devolve undefined se falhou. Lista e Mercado não passam por aqui: usam useOffline().
  */
 export async function tentar<T>(acao: () => Promise<T>): Promise<T | undefined> {
-  const semBanco = useSemBanco()
+  const falhou = useFalhouSemServidor()
   try {
-    const resultado = await acao()
-    semBanco.value = false
-    return resultado
+    return await acao()
   } catch (e) {
-    if (ehSemBanco(e)) semBanco.value = true
-    else avisar(mensagemErro(e), 'erro')
+    if (semResposta(e) || servidorFora(e)) {
+      falhou.value = true
+      const { conexao, sincronizar } = useOffline()
+      if (conexao.value === 'ok') conexao.value = 'fora'
+      // Confirma o que houve: queda ou login vencido.
+      sincronizar()
+      avisar('Precisa de conexão com o servidor', 'erro')
+    } else avisar(mensagemErro(e), 'erro')
     return undefined
   }
 }
 
-/** Itens conhecidos (sugestões ao digitar e preços pré-preenchidos), compartilhados entre as telas. */
 /** Link de nota recebido pelo Compartilhar, levado de /compartilhar para Compras (compra nova). */
 export const useNotaCompartilhada = () => useState<string | null>('nota-compartilhada', () => null)
 
+/** Itens conhecidos (sugestões ao digitar e preços pré-preenchidos), compartilhados entre as telas. */
 export function useItens() {
   const itens = useState<ItemResumo[]>('itens', () => [])
   const recarregar = async () => {
