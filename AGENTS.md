@@ -12,6 +12,7 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 # Estrutura
 
 - `app/`: front Vue (`app.vue`, `pages/`, `components/`); `shared/`: código usado no front e na API
+- Lista e Mercado são *offline-first* (#22): a tela é `projetar(foto, fila)` (`shared/utils/offline.ts`), todo toque vira uma operação no IndexedDB (`app/composables/useOffline.ts`) e o envio é `POST /api/sincronizar` (`server/utils/sincronizacao.ts`). Não chame `$fetch` para gravar nessas duas telas. Ação nova: um tipo em `TipoOperacao`, o efeito em `projetar` e em `executar`, e o teste de que os dois batem (`tests/integracao/sincronizar.test.ts`)
 - `server/routes/healthz.get.ts`: probes e e2e; não mude a rota nem a porta 8080 sem ajustar `deploy/` e o CI
 - `deploy/base`: só o app, sem Ingress, banco ou destino de telemetria. Contratos: Secret `grocery-ops-db` (chave `DATABASE_URL`), ConfigMap opcional `grocery-ops-otel` (variáveis `OTEL_*`) e Secret opcional `grocery-ops-alexa` (`HA_URL`, `HA_TOKEN`, `HA_TODO_ENTITY`: lista da Alexa via Home Assistant; o entity_id tem um e-mail, só no sops). A base sozinha precisa ficar Healthy (o e2e do repo central a sincroniza sem Tailscale): por isso o secret é opcional nela
 - `deploy/components/postgres-cnpg`: Postgres pelo CloudNativePG, opcional; troque o componente para usar outro Postgres

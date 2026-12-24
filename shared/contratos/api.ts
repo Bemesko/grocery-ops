@@ -286,3 +286,57 @@ export const respostaSugestoes = z
     ),
   })
   .strict()
+
+const precoReferencia = z
+  .object({
+    preco: centavos,
+    quantidade: z.number(),
+    variante: z.string().nullable(),
+    data: dia,
+    embalagem: embalagem.nullable(),
+  })
+  .strict()
+
+export const itemResumo = z
+  .object({
+    id: z.number().int(),
+    nome: z.string(),
+    categoriaId: z.number().int(),
+    unidade,
+    usos: z.number().int(),
+    compras: z.number().int(),
+    aliases: z.array(z.string()),
+    embalagem: embalagem.nullable(),
+    ultimaQuantidade: z.number().nullable(),
+    precos: z.record(z.string(), precoReferencia),
+  })
+  .strict()
+
+/** POST /api/sincronizar: a foto que o celular guarda para funcionar sem conexão (#22). */
+export const respostaSincronizacao = z
+  .object({
+    resultados: z.array(
+      z
+        .object({
+          id: z.string().uuid(),
+          estado: z.enum(['ok', 'esperar', 'recusada', 'erro']),
+          entidade: z.number().int().nullable().optional(),
+          erro: z.object({ status: z.number().int(), mensagem: z.string() }).strict().optional(),
+        })
+        .strict(),
+    ),
+    lista: respostaLista,
+    atual: respostaCompraAtual,
+    catalogo: z
+      .object({
+        itens: z.array(itemResumo),
+        categorias: z.array(
+          z.object({ id: z.number().int(), nome: z.string(), ordem: z.number().int(), itens: z.number().int() }).strict(),
+        ),
+        proxima: respostaSugestoes.shape.sugestoes,
+        seguinte: respostaSugestoes.shape.sugestoes,
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()

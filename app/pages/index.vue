@@ -23,7 +23,7 @@
       <NuxtLink to="/ajustes#alexa">Ver em Ajustes</NuxtLink>
     </p>
 
-    <BuscaItem :itens="itens" @escolher="adicionarExistente" @novo="pedirCategoria" @foco="carregarSugestoes">
+    <BuscaItem :itens="itens" @escolher="adicionarExistente" @novo="pedirCategoria">
       <template #vazio>
         <SugestoesRecompra :sugestoes="sugestoes" @adicionar="adicionarSugerido" @adiar="adiarSugestao" />
       </template>
@@ -60,6 +60,7 @@
       @adiar="adiarSugestao"
     />
 
+    <SemDados v-if="!carregado" />
     <p v-if="carregado && !lista.length" class="vazio">Lista vazia. Anote o que acabou durante a semana.</p>
     <p v-else-if="lista.length && !preparando" class="suave dica-arraste">
       Arraste um item: → comprado, ← tirar da lista.
@@ -123,7 +124,7 @@
                     @change="mudarNaLista(li, 'variante', ($event.target as HTMLInputElement).value)"
                   />
                 </div>
-                <details class="editar-item">
+                <details v-if="li.itemId > 0" class="editar-item">
                   <summary class="suave">Editar item (nome e categoria)</summary>
                   <label :for="`nome-${li.id}`">Nome</label>
                   <input :id="`nome-${li.id}`" v-model="edicaoItem.nome" maxlength="80" />
@@ -136,7 +137,7 @@
                   </div>
                 </details>
                 <div class="linha">
-                  <NuxtLink :to="`/itens/${li.itemId}`" class="suave">Preços do item</NuxtLink>
+                  <NuxtLink v-if="li.itemId > 0" :to="`/itens/${li.itemId}`" class="suave">Preços do item</NuxtLink>
                   <span class="cresce" />
                   <button type="button" @click="marcarComprado(li)">Comprado</button>
                   <button type="button" class="perigo" @click="remover(li)">Tirar da lista</button>
@@ -211,38 +212,36 @@
 </template>
 
 <script setup lang="ts">
-import type { EstadoAlexa, ItemResumo, ListaItem, RespostaLista, RespostaSugestoes, Sugestao } from '../../shared/types/api'
+import type { EstadoAlexa, ItemResumo, ListaItem, Sugestao } from '../../shared/types/api'
 
-const dados = ref<RespostaLista | null>(null)
-const carregado = ref(false)
+// Tudo aqui funciona sem conexão (#22): a lista vem do celular e cada mudança entra na fila.
+const { visao, conexao, itens, ids, sincronizar, registrar, alvo, idAtual, corpoDoItem } = useOffline()
+const dados = computed(() => visao.value?.lista ?? null)
+const carregado = computed(() => dados.value !== null)
 const preparando = ref(false)
 const escolhendoMercado = ref(false)
 const editando = ref<number | null>(null)
 const novoNome = ref('')
-const { itens, recarregar: recarregarItens } = useItens()
-const { categorias, recarregar: recarregarCategorias, outros } = useCategorias()
+const { categorias, outros } = useCategorias()
 
-async function carregar() {
-  const resposta = await tentar(() => $fetch<RespostaLista>('/api/lista'))
-  if (!resposta) return
-  dados.value = resposta
-  carregado.value = true
-}
+// A linha criada sem conexão troca de id quando o servidor a recebe: a edição aberta continua nela.
+watch(ids, () => {
+  if (editando.value !== null) editando.value = idAtual(editando.value)
+})
 
 onMounted(() => {
-  carregar()
-  recarregarItens().catch(() => {})
-  recarregarCategorias().catch(() => {})
+  sincronizar({ catalogo: true })
   // Traz o que foi pedido para a Alexa sem esperar a próxima rodada do servidor (1 min).
   $fetch<EstadoAlexa>('/api/alexa/sincronizar', { method: 'POST' })
     .then((r) => {
       alexa.value = r
-      if (r.importados) carregar()
+      if (r.importados) sincronizar({ catalogo: true })
     })
     .catch(() => {})
 })
 useAtualizacaoPeriodica(() => {
-  if (!editando.value) carregar()
+  if (!editando.value) sincronizar()
+  if (conexao.value !== 'ok') return
   $fetch<EstadoAlexa>('/api/alexa')
     .then((r) => (alexa.value = r))
     .catch(() => {})
@@ -320,67 +319,40 @@ const notaPorConteudo = computed(() => {
   return partes.length ? `Estimado por kg/L (embalagem de outro tamanho): ${partes.join(', ')}.` : ''
 })
 
-async function adicionar(corpo: Record<string, unknown>) {
-  const r = await tentar(() =>
-    $fetch<{ nome: string; jaExistia: boolean }>('/api/lista', {
-      method: 'POST',
-      body: { ...corpo, nestaIda: preparando.value },
-    }),
-  )
-  if (!r) return
-  if (r.jaExistia) avisar(`${r.nome} já estava na lista`)
-  await Promise.all([carregar(), recarregarItens()])
+async function adicionar(corpo: Record<string, unknown>, nome: string) {
+  const chave = normalizarNome(nome)
+  const jaExistia = lista.value.some((li) => li.itemId === corpo.itemId || normalizarNome(li.nome) === chave)
+  await registrar('lista.adicionar', { corpo: { ...corpo, nestaIda: preparando.value }, nome })
+  if (jaExistia) avisar(`${nome} já estava na lista`)
 }
 
 function adicionarExistente(item: ItemResumo) {
-  adicionar({ itemId: item.id })
+  adicionar(corpoDoItem(item.id), item.nome)
 }
 
-// Sugestões de recompra (#19): buscadas quando o campo "adicionar" recebe o foco, e depois de
-// adicionar ou adiar uma. Falha em silêncio: são só um atalho.
-const sugestoes = ref<Sugestao[]>([])
-// "Pode estar acabando" (#99): no Preparar ida, o horizonte vai até a ida seguinte, porque o que
-// acabar antes dela precisa ir nesta. Adicionar daqui já marca "nesta ida" (ver `adicionar`).
-const acabando = ref<Sugestao[]>([])
+// Sugestões de recompra (#19), no campo "adicionar", e "Pode estar acabando" (#99), no Preparar
+// ida: o segundo olha até a ida seguinte, porque o que acabar antes dela precisa ir nesta.
+// Adicionar daqui já marca "nesta ida" (ver `adicionar`).
+const adiadas = ref(new Set<number>())
+const semAdiadas = (s: Sugestao) => !adiadas.value.has(s.itemId)
+const sugestoes = computed(() => (visao.value?.proxima ?? []).filter(semAdiadas))
+const acabando = computed(() => (visao.value?.seguinte ?? []).filter(semAdiadas))
 
-async function carregarSugestoes() {
-  try {
-    sugestoes.value = (await $fetch<RespostaSugestoes>('/api/lista/sugestoes')).sugestoes
-  } catch {}
+function adicionarSugerido(itemId: number) {
+  return adicionar({ itemId }, itens.value.find((i) => i.id === itemId)?.nome ?? 'Item')
 }
 
-async function carregarAcabando() {
-  try {
-    acabando.value = (
-      await $fetch<RespostaSugestoes>('/api/lista/sugestoes', { query: { horizonte: 'seguinte' } })
-    ).sugestoes
-  } catch {}
-}
-
-function recarregarSugestoes() {
-  carregarSugestoes()
-  if (preparando.value) carregarAcabando()
-}
-
-function tirarSugestao(itemId: number) {
-  sugestoes.value = sugestoes.value.filter((s) => s.itemId !== itemId)
-  acabando.value = acabando.value.filter((s) => s.itemId !== itemId)
-}
-
-async function adicionarSugerido(itemId: number) {
-  tirarSugestao(itemId)
-  await adicionar({ itemId })
-  recarregarSugestoes()
-}
-
+// Só com conexão: a data do adiamento sai do ritmo de compra, que o servidor calcula.
 async function adiarSugestao(itemId: number) {
   const nome = [...sugestoes.value, ...acabando.value].find((s) => s.itemId === itemId)?.nome ?? 'Item'
-  tirarSugestao(itemId)
+  adiadas.value = new Set([...adiadas.value, itemId])
   const r = await tentar(() => $fetch<{ ate: string }>(`/api/itens/${itemId}/adiar-sugestao`, { method: 'POST' }))
   if (r) {
     const [, mes, dia] = r.ate.split('-')
     avisar(`${nome} adiado até ${dia}/${mes}, ou até a próxima compra`)
-  } else recarregarSugestoes()
+    await sincronizar({ catalogo: true })
+  }
+  adiadas.value = new Set([...adiadas.value].filter((id) => id !== itemId))
 }
 
 // Item novo: "Outros" já vem marcado (#56); a categoria se troca na hora ou depois, pela lista.
@@ -396,20 +368,16 @@ async function adicionarNovo() {
   const categoriaId = categoriaNova.value
   if (!categoriaId) return
   novoNome.value = ''
-  await adicionar({ nome, categoriaId })
+  await adicionar({ nome, categoriaId }, nome)
 }
 
-async function alternar(li: ListaItem, campo: 'prioritario' | 'nestaIda') {
-  li[campo] = !li[campo]
-  const ok = await tentar(() => $fetch(`/api/lista/${li.id}`, { method: 'PATCH', body: { [campo]: li[campo] } }))
-  if (!ok) await carregar()
-}
+const alterar = (li: ListaItem, corpo: Record<string, unknown>) =>
+  registrar('lista.alterar', { alvo: alvo(li.id), corpo, nome: li.nome })
 
-async function mudarNaLista(li: ListaItem, campo: 'quantidade' | 'variante', valor: string) {
-  li[campo] = valor.trim() || null
-  await tentar(() => $fetch(`/api/lista/${li.id}`, { method: 'PATCH', body: { [campo]: li[campo] } }))
-  await carregar()
-}
+const alternar = (li: ListaItem, campo: 'prioritario' | 'nestaIda') => alterar(li, { [campo]: !li[campo] })
+
+const mudarNaLista = (li: ListaItem, campo: 'quantidade' | 'variante', valor: string) =>
+  alterar(li, { [campo]: valor.trim() || null })
 
 // Editar o item pela lista (#38): nome e categoria valem para o item em todo o app.
 const edicaoItem = reactive<{ nome: string; categoriaId: number | null }>({ nome: '', categoriaId: null })
@@ -433,7 +401,7 @@ async function salvarItem(li: ListaItem) {
   if (!ok) return
   avisar('Item atualizado')
   editando.value = null
-  await Promise.all([carregar(), recarregarItens()])
+  await sincronizar({ catalogo: true })
 }
 
 const arraste = useArrastar((id, direcao) => {
@@ -442,44 +410,32 @@ const arraste = useArrastar((id, direcao) => {
   return direcao === 'esquerda' ? remover(li) : marcarComprado(li)
 })
 
-// Tira a linha da tela na hora; o toast permite desfazer.
-async function resolver(li: ListaItem, acao: () => Promise<unknown>, mensagem: string) {
+// Sai da lista na hora; o toast permite desfazer.
+async function resolver(li: ListaItem, tipo: 'lista.remover' | 'lista.comprado', mensagem: string) {
   editando.value = null
-  dados.value!.itens = dados.value!.itens.filter((x) => x.id !== li.id)
-  const ok = await tentar(acao)
-  if (!ok) return carregar()
-  avisar(mensagem, 'info', { rotulo: 'Desfazer', executar: () => reabrir(li) })
+  await registrar(tipo, { alvo: alvo(li.id), nome: li.nome })
+  avisar(mensagem, 'info', {
+    rotulo: 'Desfazer',
+    executar: () => registrar('lista.reabrir', { alvo: alvo(li.id), nome: li.nome, linha: li }),
+  })
 }
 
-function remover(li: ListaItem) {
-  return resolver(li, () => $fetch(`/api/lista/${li.id}`, { method: 'DELETE' }), `${li.nome} saiu da lista`)
-}
-
-function marcarComprado(li: ListaItem) {
-  return resolver(li, () => $fetch(`/api/lista/${li.id}/comprado`, { method: 'POST' }), `${li.nome} comprado`)
-}
-
-async function reabrir(li: ListaItem) {
-  await tentar(() => $fetch(`/api/lista/${li.id}/reabrir`, { method: 'POST' }))
-  await carregar()
-}
+const remover = (li: ListaItem) => resolver(li, 'lista.remover', `${li.nome} saiu da lista`)
+const marcarComprado = (li: ListaItem) => resolver(li, 'lista.comprado', `${li.nome} comprado`)
 
 async function prepararIda() {
   preparando.value = true
   escolhendoMercado.value = false
-  carregarAcabando()
   // Primeira vez (nada selecionado): começa pelos prioritários.
   if (!selecionados.value.length) await selecionar('prioritarios')
 }
 
-async function selecionar(modo: 'prioritarios' | 'todos' | 'nenhum') {
-  await tentar(() => $fetch('/api/lista/selecao', { method: 'POST', body: { modo } }))
-  await carregar()
-}
+const selecionar = (modo: 'prioritarios' | 'todos' | 'nenhum') => registrar('lista.selecionar', { corpo: { modo } })
 
 async function comecar(mercadoId: number, levarTudo: boolean) {
-  const r = await tentar(() => $fetch('/api/compras', { method: 'POST', body: { mercadoId, levarTudo } }))
-  if (r) await navigateTo('/mercado')
+  const nome = dados.value?.mercados.find((m) => m.id === mercadoId)?.nome
+  await registrar('compra.comecar', { corpo: { mercadoId, levarTudo }, nome })
+  await navigateTo('/mercado')
 }
 </script>
 

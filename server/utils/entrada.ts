@@ -2,13 +2,16 @@
 import type { Unidade } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
 
+/** Maior `int` do Postgres: acima dele o banco recusa com erro 500 (#135). */
+export const MAX_INT = 2_147_483_647
+
 export function erro(statusCode: number, message: string, data?: Record<string, unknown>): never {
   throw createError({ statusCode, message, data })
 }
 
 export function idDaRota(event: Parameters<typeof getRouterParam>[0], nome = 'id'): number {
   const id = Number(getRouterParam(event, nome))
-  if (!Number.isInteger(id) || id <= 0) erro(400, 'id inválido')
+  if (!Number.isInteger(id) || id <= 0 || id > MAX_INT) erro(400, 'id inválido')
   return id
 }
 
@@ -29,7 +32,7 @@ export function inteiro(valor: unknown, campo: string, { obrigatorio = false, mi
     return null
   }
   const n = Number(valor)
-  if (!Number.isInteger(n) || n < min) erro(400, `${campo} inválido`)
+  if (!Number.isInteger(n) || n < min || n > MAX_INT) erro(400, `${campo} inválido`)
   return n
 }
 
@@ -39,7 +42,7 @@ export function numero(valor: unknown, campo: string, { obrigatorio = false, pos
     return null
   }
   const n = Number(valor)
-  if (!Number.isFinite(n) || (positivo && n <= 0)) erro(400, `${campo} inválido`)
+  if (!Number.isFinite(n) || (positivo && n <= 0) || n >= 10_000_000) erro(400, `${campo} inválido`)
   return n
 }
 
@@ -58,7 +61,7 @@ export function booleano(valor: unknown, campo: string): boolean | null {
 export function listaDeIds(valor: unknown, campo: string): number[] {
   if (!Array.isArray(valor) || !valor.length) erro(400, `${campo} deve ser uma lista de ids`)
   const ids = valor.map((v) => Number(v))
-  if (ids.some((n) => !Number.isInteger(n) || n <= 0)) erro(400, `${campo} inválido`)
+  if (ids.some((n) => !Number.isInteger(n) || n <= 0 || n > MAX_INT)) erro(400, `${campo} inválido`)
   if (ids.length > 500) erro(400, `${campo}: no máximo 500`)
   return [...new Set(ids)]
 }

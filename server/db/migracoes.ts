@@ -279,4 +279,21 @@ export const migracoes: { id: string; sql: string }[] = [
       delete from configuracao where chave = 'recarga_mensal';
     `,
   },
+  {
+    // #22: operações feitas no celular e enviadas depois (POST /api/sincronizar). O id é gerado no
+    // celular e gravado na mesma transação do efeito: reenviar nunca aplica duas vezes. entidade_id
+    // é o que a operação criou (linha da lista, compra ou linha da compra): as operações seguintes
+    // apontam para ela pelo id da operação, sem conhecer o id do banco.
+    id: '013_operacao',
+    sql: /* sql */ `
+      create table operacao (
+        id uuid primary key,
+        tipo text not null,
+        entidade_id int,
+        -- Compra que entrou já encerrada porque havia outra em andamento.
+        encerrada boolean not null default false,
+        aplicada_em timestamptz not null default now()
+      );
+    `,
+  },
 ]

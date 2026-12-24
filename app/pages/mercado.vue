@@ -1,10 +1,26 @@
 <template>
   <main class="pagina">
-    <template v-if="carregado && !compra">
+    <SemDados v-if="!dados" />
+    <template v-else-if="!compra">
       <header class="cabecalho">
         <h1>Mercado</h1>
         <OlhoValores />
       </header>
+      <!-- Finalizada sem conexão (#22): o resumo completo abre quando o servidor receber. -->
+      <section v-for="f in fechadas" :key="f.id" class="cartao fechada">
+        <div class="linha">
+          <strong class="cresce">✓ {{ f.mercado }}</strong>
+          <strong class="num total">{{ formatarDinheiro(f.total) }}</strong>
+        </div>
+        <p class="suave">
+          {{ f.itens }} {{ f.itens === 1 ? 'item' : 'itens' }}<template v-if="f.foraDaLista">, {{ f.foraDaLista }} fora da lista</template>
+          <template v-if="f.budget.configurado">
+            · {{ restanteDepois(f.budget) >= 0 ? 'resta na semana' : 'passou da semana em' }}
+            {{ formatarDinheiro(Math.abs(restanteDepois(f.budget))) }}
+          </template>
+        </p>
+        <p class="suave">Compra finalizada e guardada neste celular. Ela é enviada quando o servidor voltar.</p>
+      </section>
       <p class="vazio">
         Nenhuma compra em andamento.<br />
         <NuxtLink to="/">Prepare a ida na lista</NuxtLink> ou comece agora:
@@ -17,7 +33,7 @@
       <p v-if="!mercados.length" class="vazio"><NuxtLink to="/ajustes#mercados">Cadastre os mercados</NuxtLink></p>
     </template>
 
-    <template v-else-if="compra && dados">
+    <template v-else>
       <header class="painel cartao">
         <div class="linha">
           <h1 class="cresce">{{ compra.mercado }}</h1>
@@ -146,7 +162,7 @@
       <p v-if="!grupos.length && !outrosDaLista.length" class="vazio">Carrinho vazio. Toque em + para registrar.</p>
 
       <div class="fim">
-        <button type="button" class="primario" :disabled="!dados.itens.length" @click="fechando = true">
+        <button type="button" class="primario" :disabled="!dados.itens.length" @click="abrirFinalizar">
           Finalizar compra
         </button>
         <button type="button" class="texto perigo-texto" @click="cancelar">Cancelar compra</button>
@@ -233,15 +249,13 @@ import type {
   CompraItem,
   DadosLinha,
   ItemResumo,
-  Mercado,
   PendenteMercado,
   PrecoReferencia,
-  RespostaCompraAtual,
   RespostaLeituraNota,
-  RespostaSugestoes,
   Sugestao,
   Unidade,
 } from '../../shared/types/api'
+import type { BaseBudget } from '../../shared/utils/budget'
 import type { Embalagem } from '../../shared/utils/embalagem'
 
 interface Folha {
@@ -261,9 +275,13 @@ interface Folha {
   linhaId?: number
 }
 
-const dados = ref<RespostaCompraAtual | null>(null)
-const mercados = ref<Mercado[]>([])
-const carregado = ref(false)
+// Tudo aqui funciona sem conexão (#22): carrinho, lista e orçamento vêm do celular, e cada registro
+// entra na fila de envio.
+const { visao, itens, conexao, ids, sincronizar, registrar, alvo, idAtual, corpoDoItem } = useOffline()
+const dados = computed(() => visao.value?.atual ?? null)
+const mercados = computed(() => visao.value?.lista.mercados ?? [])
+const fechadas = computed(() => visao.value?.fechadas ?? [])
+const restanteDepois = (b: BaseBudget) => projetarBudget(b).restante
 const folha = ref<Folha | null>(null)
 const adicionandoNovo = ref(false)
 const soNaLista = ref(false)
@@ -273,49 +291,17 @@ function abrirAdicionar() {
 }
 const mostrarOutros = ref(false)
 // "Pode estar acabando" (#99): o que acaba antes da ida seguinte e não está na lista, recolhido.
-const acabando = ref<Sugestao[]>([])
+const acabando = computed(() => visao.value?.seguinte ?? [])
 const mostrarAcabando = ref(false)
 
-async function carregarAcabando() {
-  try {
-    acabando.value = (
-      await $fetch<RespostaSugestoes>('/api/lista/sugestoes', { query: { horizonte: 'seguinte' } })
-    ).sugestoes
-  } catch {}
-}
-
-// Uma vez por compra: ao abrir o modo mercado com a compra em andamento, ou ao começá-la aqui.
-watch(
-  () => dados.value?.compra?.id,
-  (id) => {
-    if (id) carregarAcabando()
-  },
-)
-
-async function levarSugerido(s: Sugestao) {
-  acabando.value = acabando.value.filter((x) => x.itemId !== s.itemId)
-  await porNaLista({ itemId: s.itemId }, s.nome)
-}
+const levarSugerido = (s: Sugestao) => porNaLista({ itemId: s.itemId }, s.nome)
 const fechando = ref(false)
 const totalNotaTexto = ref('')
-const { itens, recarregar: recarregarItens } = useItens()
-const { categorias, recarregar: recarregarCategorias, outros } = useCategorias()
+const { categorias, outros } = useCategorias()
 
-async function carregar() {
-  const r = await tentar(() => $fetch<RespostaCompraAtual>('/api/compras/atual'))
-  if (!r) return
-  dados.value = r
-  carregado.value = true
-}
-
-onMounted(async () => {
-  await carregar()
-  recarregarItens().catch(() => {})
-  recarregarCategorias().catch(() => {})
-  if (!dados.value?.compra) mercados.value = (await tentar(() => $fetch<Mercado[]>('/api/mercados'))) ?? []
-})
+onMounted(() => sincronizar({ catalogo: true }))
 useAtualizacaoPeriodica(() => {
-  if (!folha.value && !fechando.value && !adicionandoNovo.value) carregar()
+  if (!folha.value && !fechando.value && !adicionandoNovo.value) sincronizar()
 }, 10000)
 
 const compra = computed(() => dados.value?.compra ?? null)
@@ -408,6 +394,8 @@ function abrirLinha(c: CompraItem) {
       unidade: c.unidade,
       quantidade: c.quantidade,
       precoUnitario: c.precoUnitario,
+      precoPendente: c.precoPendente,
+      unidades: c.unidades,
       precoCheio: c.precoCheio,
       variante: c.variante,
       embalagem: c.embalagem,
@@ -419,36 +407,28 @@ function abrirLinha(c: CompraItem) {
 }
 
 // #45: mexer na lista sem sair do Mercado. Tudo isto vale para a ida em andamento.
-async function mudarNaLista(p: PendenteMercado, corpo: Record<string, unknown>) {
-  const ok = await tentar(() => $fetch(`/api/lista/${p.listaItemId}`, { method: 'PATCH', body: corpo }))
-  if (ok) await carregar()
-}
+const mudarNaLista = (p: PendenteMercado, corpo: Record<string, unknown>) =>
+  registrar('lista.alterar', { alvo: alvo(p.listaItemId), corpo, nome: p.nome })
 const alternarPrioridade = (p: PendenteMercado) => mudarNaLista(p, { prioritario: !p.prioritario })
 const levarNestaIda = (p: PendenteMercado) => mudarNaLista(p, { nestaIda: true })
 
 async function tirarDaLista(p: PendenteMercado) {
-  const ok = await tentar(() => $fetch(`/api/lista/${p.listaItemId}`, { method: 'DELETE' }))
-  if (!ok) return
-  await carregar()
+  const linha = visao.value?.lista.itens.find((l) => l.id === p.listaItemId)
+  await registrar('lista.remover', { alvo: alvo(p.listaItemId), nome: p.nome })
   avisar(`${p.nome} saiu da lista`, 'info', {
     rotulo: 'Desfazer',
-    executar: async () => {
-      await tentar(() => $fetch(`/api/lista/${p.listaItemId}/reabrir`, { method: 'POST' }))
-      await carregar()
-    },
+    executar: () => registrar('lista.reabrir', { alvo: alvo(p.listaItemId), nome: p.nome, linha }),
   })
 }
 
 async function porNaLista(corpo: Record<string, unknown>, nome: string) {
   adicionandoNovo.value = false
-  const ok = await tentar(() => $fetch('/api/lista', { method: 'POST', body: { ...corpo, nestaIda: true } }))
-  if (!ok) return
+  await registrar('lista.adicionar', { corpo: { ...corpo, nestaIda: true }, nome })
   avisar(`${nome} entrou na lista desta ida`)
-  await Promise.all([carregar(), recarregarItens()])
 }
 
 function escolherExistente(item: ItemResumo) {
-  if (soNaLista.value) return porNaLista({ itemId: item.id }, item.nome)
+  if (soNaLista.value) return porNaLista(corpoDoItem(item.id), item.nome)
   adicionandoNovo.value = false
   const ref = referenciaDe(item.id)
   folha.value = {
@@ -480,51 +460,41 @@ function escolherNovo(nome: string) {
   }
 }
 
-// #111: um envio por vez; toques repetidos enquanto o primeiro não volta são ignorados.
+// #111: um registro por toque; os repetidos, enquanto o primeiro é guardado, são ignorados.
 const salvando = ref(false)
 
-async function salvarLinha(d: DadosLinha) {
-  const f = folha.value
-  if (salvando.value || !f || !compra.value) return
-  const corpo = {
-    unidade: d.unidade,
-    quantidade: d.quantidade,
-    precoUnitario: d.precoUnitario,
-    precoPendente: d.precoPendente,
-    unidades: d.unidades,
-    precoCheio: d.precoCheio,
-    variante: d.variante,
-    embalagem: d.embalagem,
-  }
-  const base = `/api/compras/${compra.value.id}/itens`
+async function comTrava(acao: () => Promise<unknown>) {
+  if (salvando.value) return
   salvando.value = true
-  let ok
   try {
-    ok = f.linhaId
-      ? await tentar(() => $fetch(`${base}/${f.linhaId}`, { method: 'PATCH', body: corpo }))
-      : await tentar(() =>
-          $fetch(base, { method: 'POST', body: { ...corpo, itemId: f.itemId, nome: f.nome, categoriaId: d.categoriaId } }),
-        )
+    await acao()
+    folha.value = null
   } finally {
     salvando.value = false
   }
-  if (!ok) return
-  folha.value = null
-  await Promise.all([carregar(), f.nome ? recarregarItens() : null])
 }
 
-async function removerLinha() {
+function salvarLinha(d: DadosLinha) {
   const f = folha.value
-  if (salvando.value || !f?.linhaId || !compra.value) return
-  const id = compra.value.id
-  salvando.value = true
-  try {
-    await tentar(() => $fetch(`/api/compras/${id}/itens/${f.linhaId}`, { method: 'DELETE' }))
-  } finally {
-    salvando.value = false
-  }
-  folha.value = null
-  await carregar()
+  if (!f || !compra.value) return
+  const compraId = alvo(compra.value.id)
+  const { categoriaId, ...corpo } = d
+  return comTrava(() =>
+    f.linhaId
+      ? registrar('compra.corrigir', { compra: compraId, alvo: alvo(f.linhaId), corpo, nome: f.titulo })
+      : registrar('compra.registrar', {
+          compra: compraId,
+          corpo: { ...corpo, ...(f.itemId ? corpoDoItem(f.itemId) : { nome: f.nome, categoriaId }) },
+          nome: f.titulo,
+        }),
+  )
+}
+
+function removerLinha() {
+  const f = folha.value
+  if (!f?.linhaId || !compra.value) return
+  const compraId = alvo(compra.value.id)
+  return comTrava(() => registrar('compra.tirar', { compra: compraId, alvo: alvo(f.linhaId!), nome: f.titulo }))
 }
 
 const divergenciaPrevia = computed(() => {
@@ -544,12 +514,20 @@ async function lerNota(url: string) {
   leitorNota.value = false
   if (!compra.value) return
   lendoNota.value = true
-  const id = compra.value.id
+  // A nota é lida pelo servidor, na compra que ele conhece: antes, envia o que estiver guardado.
+  await sincronizar()
+  const id = compra.value ? idAtual(compra.value.id) : 0
+  if (id <= 0 || conexao.value !== 'ok') {
+    lendoNota.value = false
+    avisar('Sem conexão para ler a nota. Finalize assim e leia depois, na tela da compra.', 'erro')
+    return
+  }
   const resposta = await tentar(() =>
     $fetch<RespostaLeituraNota>(`/api/compras/${id}/nfce`, { method: 'POST', body: { url } }),
   )
   lendoNota.value = false
   if (!resposta) return
+  sincronizar()
   if (resposta.resultado === 'ok') {
     notaPendente.value = null
     notaLida.value = null
@@ -566,28 +544,43 @@ async function lerNota(url: string) {
   }
 }
 
+// #125: a nota lida antes de finalizar (inclusive pelo Compartilhar) já traz o total.
+function abrirFinalizar() {
+  if (!totalNotaTexto.value) totalNotaTexto.value = dinheiroParaCampo(compra.value?.totalNota)
+  fechando.value = true
+}
+
+/** Quanto espera o servidor antes de mostrar a compra como guardada no celular. */
+const ESPERA_RESUMO_MS = 4000
+
 async function finalizar() {
   if (!compra.value) return
-  const id = compra.value.id
-  const totalNota = parseDinheiro(totalNotaTexto.value)
-  const ok = await tentar(() => $fetch(`/api/compras/${id}/finalizar`, { method: 'POST', body: { totalNota } }))
-  if (!ok) return
+  const nome = compra.value.mercado
+  const op = await registrar('compra.finalizar', {
+    compra: alvo(compra.value.id),
+    corpo: { totalNota: parseDinheiro(totalNotaTexto.value) },
+    nome,
+  })
   fechando.value = false
-  await recarregarItens().catch(() => {})
-  await navigateTo(`/compras/${id}?nova=1`)
+  totalNotaTexto.value = ''
+  notaLida.value = null
+  notaPendente.value = null
+  await Promise.race([sincronizar(), new Promise((ok) => setTimeout(ok, ESPERA_RESUMO_MS))])
+  const id = ids.value[op.id]
+  if (id) await navigateTo(`/compras/${id}?nova=1`)
 }
 
 async function cancelar() {
   if (!compra.value || !confirm('Cancelar esta compra? Os itens registrados nela serão descartados.')) return
-  const id = compra.value.id
-  await tentar(() => $fetch(`/api/compras/${id}/cancelar`, { method: 'POST' }))
+  await registrar('compra.cancelar', { compra: alvo(compra.value.id), nome: compra.value.mercado })
   await navigateTo('/')
 }
 
-async function comecar(mercadoId: number) {
-  const ok = await tentar(() => $fetch('/api/compras', { method: 'POST', body: { mercadoId, levarTudo: false } }))
-  if (ok) await carregar()
-}
+const comecar = (mercadoId: number) =>
+  registrar('compra.comecar', {
+    corpo: { mercadoId, levarTudo: false },
+    nome: mercados.value.find((m) => m.id === mercadoId)?.nome,
+  })
 </script>
 
 <style scoped>
@@ -596,6 +589,14 @@ button.prioridade {
   padding: 0;
   font-size: inherit;
   vertical-align: middle;
+}
+
+.fechada {
+  margin-bottom: 0.75rem;
+}
+
+.fechada p {
+  margin: 0.35rem 0 0;
 }
 
 .so-lista {

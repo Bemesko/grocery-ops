@@ -1,5 +1,6 @@
 // Monolito: SPA (ssr: false) + API no mesmo servidor Nitro, com Postgres (DATABASE_URL).
-// O service worker cacheia a casca; os dados vêm sempre da API (sem modo offline na v1).
+// O service worker cacheia a casca. Lista e Mercado funcionam sem servidor: os dados ficam no
+// IndexedDB e as mudanças numa fila (app/composables/useOffline.ts), não no service worker.
 // A rota / é pré-renderizada para virar index.html e entrar no precache.
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-01',
@@ -53,8 +54,11 @@ export default defineNuxtConfig({
     },
     workbox: {
       navigateFallback: '/',
-      navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
-      globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+      // /oauth2/ é do proxy de login do cluster: precisa chegar à rede.
+      navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/readyz$/, /^\/oauth2\//],
+      // Sem webmanifest: o plugin já o acrescenta, e duas entradas com revisões diferentes fazem o
+      // Workbox recusar o precache inteiro (#123).
+      globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
     },
     client: {
       installPrompt: true,

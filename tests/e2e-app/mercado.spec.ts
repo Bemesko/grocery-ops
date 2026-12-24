@@ -182,57 +182,63 @@ test('mexer na lista durante a compra: prioridade, tirar, levar nesta ida e pôr
   await expect(page.locator('li.pego', { hasText: 'Chiclete' }).locator('.selo.alerta')).toHaveText('fora da lista')
 })
 
-// #111: dois toques rápidos em Registrar com a rede lenta geram uma única linha.
+// #111: dois toques rápidos em Registrar, com a rede lenta, geram uma única linha. O registro entra
+// na hora (#22); a rede só define quando ele chega ao servidor.
 test('toque duplo em Registrar com rede lenta registra uma vez só', async ({ page }) => {
   const { id: mercadoId } = await api<{ id: number }>('POST', '/api/mercados', { nome: 'Mercado A' })
   await api('POST', '/api/lista', { nome: 'Leite', categoriaId: CATEGORIA.laticinios })
   await api('POST', '/api/compras', { mercadoId, levarTudo: true })
-
-  let envios = 0
-  await page.route('**/api/compras/*/itens', async (route) => {
-    if (route.request().method() === 'POST') {
-      envios++
-      await new Promise((r) => setTimeout(r, 1500))
-    }
-    await route.continue()
-  })
-
   await page.goto('/mercado')
   await page.locator('li.pendente', { hasText: 'Leite' }).click()
   await page.locator('#preco').fill('4,59')
-  await page.getByRole('button', { name: 'Registrar' }).click()
-  // Indicador visível enquanto o POST não volta; o segundo toque não faz nada.
-  await expect(page.getByRole('button', { name: 'Registrando…' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Registrando…' })).toHaveAttribute('aria-busy', 'true')
-  await page.getByRole('button', { name: 'Registrando…' }).dispatchEvent('click')
-  await page.locator('form.folha').dispatchEvent('submit')
+  await page.route('**/api/sincronizar', async (route) => {
+    await new Promise((r) => setTimeout(r, 1500))
+    await route.continue()
+  })
+  await page.locator('form.folha').evaluate((f: HTMLFormElement) => {
+    f.requestSubmit()
+    f.requestSubmit()
+  })
 
-  await expect(page.locator('li.pego', { hasText: 'Leite' })).toBeVisible()
-  await expect(page.locator('form.folha')).toHaveCount(0)
-  expect(envios).toBe(1)
+  await expect(page.locator('form.folha')).toHaveCount(0, { timeout: 1000 })
+  await expect(page.locator('li.pego')).toHaveCount(1, { timeout: 1000 })
+  await expect.poll(async () => (await api<{ itens: unknown[] }>('GET', '/api/compras/atual')).itens.length).toBe(1)
   await expect(page.locator('li.pego')).toHaveCount(1)
 })
 
-test('erro ao registrar mantém a folha aberta e libera novo envio', async ({ page }) => {
+test('falha do servidor ao registrar não perde o item: ele vai na tentativa seguinte', async ({ page }) => {
   const { id: mercadoId } = await api<{ id: number }>('POST', '/api/mercados', { nome: 'Mercado A' })
   await api('POST', '/api/lista', { nome: 'Pão', categoriaId: CATEGORIA.padaria })
   await api('POST', '/api/compras', { mercadoId, levarTudo: true })
-
-  let falhar = true
-  await page.route('**/api/compras/*/itens', async (route) => {
-    if (route.request().method() === 'POST' && falhar) {
-      falhar = false
-      return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"falhou"}' })
-    }
-    return route.continue()
-  })
-
   await page.goto('/mercado')
   await page.locator('li.pendente', { hasText: 'Pão' }).click()
   await page.locator('#preco').fill('1,00')
-  await page.getByRole('button', { name: 'Registrar' }).click()
-  await expect(page.locator('form.folha')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Registrar' })).toBeEnabled()
+  await page.route('**/api/sincronizar', (route) => route.fulfill({ status: 500, body: '{"message":"falhou"}' }), { times: 1 })
   await page.getByRole('button', { name: 'Registrar' }).click()
   await expect(page.locator('li.pego', { hasText: 'Pão' })).toBeVisible()
+  await expect(page.getByText('1 mudança guardada neste celular')).toBeVisible()
+  await expect
+    .poll(async () => (await api<{ itens: unknown[] }>('GET', '/api/compras/atual')).itens.length, { timeout: 15_000 })
+    .toBe(1)
+  await expect(page.getByText('Sem conexão com o servidor')).toHaveCount(0)
+})
+
+// #124: abrir um item do carrinho e salvar sem mudar nada não altera a linha.
+test('corrigir sem mudar nada mantém as unidades e o "sem preço"', async ({ page }) => {
+  const { id: mercadoId } = await api<{ id: number }>('POST', '/api/mercados', { nome: 'Mercado A' })
+  const { id } = await api<{ id: number }>('POST', '/api/compras', { mercadoId })
+  const base = `/api/compras/${id}/itens`
+  await api('POST', base, { nome: 'Manga', categoriaId: 1, unidade: 'kg', quantidade: 0.9, unidades: 2, precoUnitario: 799 })
+  await api('POST', base, { nome: 'Queijo', categoriaId: 3, unidade: 'un', quantidade: 1, precoPendente: true })
+  const linhas = async () => (await api<{ itens: unknown[] }>('GET', '/api/compras/atual')).itens
+  const antes = await linhas()
+
+  await page.goto('/mercado')
+  for (const nome of ['Manga', 'Queijo']) {
+    await page.locator('li.pego', { hasText: nome }).click()
+    const envio = page.waitForResponse((r) => r.url().endsWith('/api/sincronizar') && Boolean(r.request().postDataJSON().ops.length))
+    await page.getByRole('button', { name: 'Salvar' }).click()
+    await envio
+  }
+  expect(await linhas()).toEqual(antes)
 })
