@@ -68,6 +68,8 @@ export const TABELAS = [
   'item',
   'mercado',
   'saldo_ajuste',
+  'recarga',
+  'recarga_extra',
   'importacao',
 ]
 

@@ -280,9 +280,9 @@ export interface Gastos {
   foraDaLista: { total: number; conhecido: number }
   /** Budget × gasto por semana (só no mês). */
   semanas: SemanaEvolucao[] | null
-  /** Saldo do VR depois do que o mês já gastou (mês futuro: a recarga mensal); null sem ajuste. */
+  /** Saldo do VR depois do que o mês já gastou (mês futuro: as recargas dele); null sem saldo conhecido. */
   saldo: number | null
-  /** Mês futuro: as semanas são projetadas pela recarga mensal, sem gasto. */
+  /** Mês futuro: as semanas são projetadas pelo saldo e pelas recargas, sem gasto. */
   projecao: boolean
 }
 
@@ -304,6 +304,25 @@ export interface EstadoAlexa {
 export interface Configuracao {
   /** 0 = segunda … 6 = domingo. */
   diaPreferido: number
-  /** Recarga mensal do VR (centavos), base da projeção dos meses futuros; null se não definida. */
-  recargaMensal: number | null
+}
+
+/** Recargas do VR cadastradas em Ajustes. */
+export interface Recargas {
+  recargas: {
+    id: number
+    nome: string
+    valor: number
+    /** Dia do mês (1–31; em mês mais curto, o último dia). */
+    dia: number
+    /** Próximo dia em que ela cai, depois de hoje. */
+    proxima: string
+  }[]
+  extras: {
+    id: number
+    nome: string
+    valor: number
+    dia: string
+    /** `incluida`: caiu antes do último ajuste de saldo, que já conta com ela. */
+    situacao: 'futura' | 'somada' | 'incluida' | 'sem_saldo'
+  }[]
 }

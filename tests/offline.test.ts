@@ -7,7 +7,7 @@ import { aoRecusar, comEncerradas, projetar, type Foto, type Operacao, type Tipo
 
 const budget = {
   configurado: true, saldo: 50_000, gastoPeriodo: 0, saldoInicioPeriodo: 50_000, semana: '2026-12-21', inicio: '2026-12-23',
-  fim: '2026-12-29', diaPreferido: '2026-12-25', fimCiclo: '2026-12-31', semanasRestantes: 1,
+  fim: '2026-12-29', diaPreferido: '2026-12-25', proximas: [],
 }
 const item = (id: number, nome: string, extra: Partial<ItemResumo> = {}): ItemResumo => ({
   id, nome, categoriaId: 1, unidade: 'un', usos: 1, compras: 0, aliases: [], embalagem: null, ultimaQuantidade: null, precos: {}, ...extra,

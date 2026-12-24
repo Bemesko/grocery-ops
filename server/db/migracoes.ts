@@ -252,11 +252,39 @@ export const migracoes: { id: string; sql: string }[] = [
     `,
   },
   {
+    // Recargas do VR em dias diferentes. As mensais não gravam cada vez que caem: `desde` e
+    // `ate` dizem quando a linha vale, e editar abre outra linha, sem mudar o passado. As
+    // extras caem uma vez só (ex.: um retroativo). A antiga recarga mensal caía no dia 1.
+    id: '012_recargas',
+    sql: /* sql */ `
+      create table recarga (
+        id serial primary key,
+        nome text not null,
+        valor_centavos int not null check (valor_centavos > 0),
+        dia int not null check (dia between 1 and 31),
+        desde date not null,
+        ate date
+      );
+
+      create table recarga_extra (
+        id serial primary key,
+        nome text not null,
+        valor_centavos int not null check (valor_centavos > 0),
+        em timestamptz not null
+      );
+
+      insert into recarga (nome, valor_centavos, dia, desde)
+        select 'VR', (valor #>> '{}')::int, 1, (now() at time zone 'America/Sao_Paulo')::date
+        from configuracao where chave = 'recarga_mensal' and (valor #>> '{}')::int > 0;
+      delete from configuracao where chave = 'recarga_mensal';
+    `,
+  },
+  {
     // #22: operações feitas no celular e enviadas depois (POST /api/sincronizar). O id é gerado no
     // celular e gravado na mesma transação do efeito: reenviar nunca aplica duas vezes. entidade_id
     // é o que a operação criou (linha da lista, compra ou linha da compra): as operações seguintes
     // apontam para ela pelo id da operação, sem conhecer o id do banco.
-    id: '012_operacao',
+    id: '013_operacao',
     sql: /* sql */ `
       create table operacao (
         id uuid primary key,

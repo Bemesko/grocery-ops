@@ -163,6 +163,8 @@ describe('a projeção do celular bate com o servidor', () => {
   it('estimativas, variação, pendentes e orçamento', async () => {
     const [a, b] = [await mercado('Mercado A'), await mercado('Mercado B')]
     await api.post('/api/saldo', { saldo: 80_000 })
+    // Recarga mensal: o que o orçamento da semana tem depende dela (#138).
+    assert.equal((await api.post('/api/recargas', { nome: 'VR', valor: 60_000, dia: 1 })).status, 200)
     // Histórico: café de tamanhos diferentes nos dois mercados e banana só em um.
     for (const [mercadoId, preco, qtd] of [[a, 2_000, 1], [b, 1_200, 0.5]] as const) {
       const c = (await api.post<{ id: number }>('/api/compras', { mercadoId })).corpo.id
