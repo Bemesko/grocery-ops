@@ -282,6 +282,8 @@ export interface Gastos {
   semanas: SemanaEvolucao[] | null
   /** Saldo do VR depois do que o mês já gastou (mês futuro: as recargas dele); null sem saldo conhecido. */
   saldo: number | null
+  /** Marmitas pagas com o VR no mês, fora de `total` (só no mês; null sem reserva nem pagamento). */
+  marmitas: { total: number; reserva: number; restante: number } | null
   /** Mês futuro: as semanas são projetadas pelo saldo e pelas recargas, sem gasto. */
   projecao: boolean
 }
@@ -304,6 +306,19 @@ export interface EstadoAlexa {
 export interface Configuracao {
   /** 0 = segunda … 6 = domingo. */
   diaPreferido: number
+}
+
+/** Reserva do VR para marmitas e os pagamentos. */
+export interface Marmitas {
+  /** Valor reservado no mês atual (0 = sem reserva). */
+  reserva: number
+  /** Pago no mês atual. */
+  total: number
+  /** Ainda guardado no mês atual. */
+  restante: number
+  /** Últimos 6 meses completos com pagamento; null sem nenhum. */
+  recente: { meses: number; media: number; maior: number } | null
+  pagamentos: { id: number; data: string; valor: number }[]
 }
 
 /** Recargas do VR cadastradas em Ajustes. */

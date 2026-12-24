@@ -66,6 +66,9 @@
         <p v-if="projecao?.faltaSaldo" class="aviso perigo">
           O carrinho passa do saldo do VR ({{ formatarDinheiro(dados.budget.saldo) }}).
         </p>
+        <p v-else-if="projecao?.usaReserva" class="aviso alerta">
+          O carrinho usa {{ formatarDinheiro(projecao.usaReserva) }} do dinheiro reservado para as marmitas.
+        </p>
         <p v-else-if="projecao?.excedeu && projecao.proximasSemanas !== null" class="aviso alerta">
           Se fechar assim: próximas {{ semanasTexto(projecao.semanasDepois) }} com
           <strong class="num">{{ formatarDinheiro(projecao.proximasSemanas) }}</strong>

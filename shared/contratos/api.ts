@@ -12,13 +12,14 @@ const unidade = z.enum(['un', 'kg'])
 export const embalagem = z.object({ qtd: z.number().positive(), unidade: z.enum(['g', 'kg', 'ml', 'l', 'un']) }).strict()
 
 const entrada = z
-  .object({ recarga: z.number().int().nullable(), nome: z.string(), valor: centavos, dia })
+  .object({ recarga: z.number().int().nullable(), reserva: z.literal(true).optional(), nome: z.string(), valor: centavos, dia })
   .strict()
 
 export const baseBudget = z
   .object({
     configurado: z.boolean(),
     saldo: centavos,
+    reservado: centavos.optional(),
     gastoPeriodo: centavos,
     saldoInicioPeriodo: centavos,
     semana: dia,
@@ -228,6 +229,7 @@ export const gastos = z
     foraDaLista: z.object({ total: centavos, conhecido: centavos }).strict(),
     semanas: z.array(semanaEvolucao).nullable(),
     saldo: centavos.nullable(),
+    marmitas: z.object({ total: centavos, reserva: centavos, restante: centavos }).strict().nullable(),
     projecao: z.boolean(),
   })
   .strict()
@@ -236,6 +238,16 @@ export const saldo = z
   .object({
     budget: baseBudget,
     ajustes: z.array(z.object({ id: z.number().int(), em: instante, saldo: centavos }).strict()),
+  })
+  .strict()
+
+export const marmitas = z
+  .object({
+    reserva: centavos,
+    total: centavos,
+    restante: centavos,
+    recente: z.object({ meses: z.number().int(), media: centavos, maior: centavos }).strict().nullable(),
+    pagamentos: z.array(z.object({ id: z.number().int(), data: dia, valor: centavos }).strict()),
   })
   .strict()
 

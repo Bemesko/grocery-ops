@@ -57,6 +57,13 @@
           <span class="suave">{{ g.periodo === mesAtual() ? 'Saldo restante' : 'Saldo no fim do mês' }}</span>
           <strong class="num destaque">{{ formatarDinheiro(g.saldo) }}</strong>
         </div>
+        <p v-if="g.marmitas" class="suave marmitas">
+          <template v-if="g.projecao">Marmitas: {{ formatarDinheiro(g.marmitas.reserva) }} reservados, fora do orçamento.</template>
+          <template v-else>
+            Marmitas: {{ formatarDinheiro(g.marmitas.total) }} pagos<template v-if="g.marmitas.reserva"> de
+            {{ formatarDinheiro(g.marmitas.reserva) }} reservados</template>, fora do total acima.
+          </template>
+        </p>
         <p v-if="g.projecao" class="aviso info">
           <template v-if="g.saldo !== null">
             Projeção: {{ formatarDinheiro(g.saldo) }} de recargas neste mês, gastando o orçamento de cada semana

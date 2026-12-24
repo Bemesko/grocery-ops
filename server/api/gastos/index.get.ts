@@ -151,6 +151,7 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
     foraDaLista: { total: fora, conhecido },
     semanas,
     saldo,
+    marmitas: tipo === 'mes' ? await resumoMarmitas(sql, periodo) : null,
     projecao,
   }
 })

@@ -12,8 +12,8 @@ import { cenario, diaPreferido, execucoes, mes, montar } from '../apoio/geradore
 const perto = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
 
 describe('orcamentoDaSemana', () => {
-  it('é o maior valor que cabe, em toda semana, no dinheiro que já caiu até ela', () => {
-    fc.assert(
+  it('é o maior valor que cabe, em toda semana, no dinheiro que já caiu até ela', async () => {
+    await fc.assert(
       fc.property(
         fc.nat(500_000),
         fc.array(fc.oneof(fc.constant(0), fc.integer({ min: 1, max: 300_000 })), { maxLength: 8 }),
@@ -30,8 +30,8 @@ describe('orcamentoDaSemana', () => {
 })
 
 describe('semanasDoCiclo', () => {
-  it('cobre cada dia do mês exatamente uma vez', () => {
-    fc.assert(
+  it('cobre cada dia do mês exatamente uma vez', async () => {
+    await fc.assert(
       fc.property(mes, diaPreferido, fc.boolean(), (m, p, atrasada) => {
         const semanas = semanasDoCiclo(m, p, atrasada)
         assert.equal(semanas[0]!.inicio, `${m}-01`)
@@ -44,23 +44,25 @@ describe('semanasDoCiclo', () => {
 })
 
 describe('plano do mês', () => {
-  it('nunca gasta dinheiro que ainda não caiu, e nenhum orçamento é negativo', () => {
-    fc.assert(
+  it('nunca gasta dinheiro que ainda não caiu, e nenhum orçamento é negativo', async () => {
+    await fc.assert(
       fc.property(cenario, (c) => {
         const { plano } = montar(c)
         let saldo = c.saldo
         simularSemanas(saldo, plano).forEach((budget, i) => {
           assert.ok(budget >= 0)
-          saldo += somarEntradas(plano[i]!.entradas) - budget
-          assert.ok(saldo > -1e-3, `semana ${i}: ${saldo}`)
+          saldo += somarEntradas(plano[i]!.entradas)
+          // A reserva das marmitas pode deixar o saldo do mercado negativo; aí o orçamento é 0.
+          assert.ok(budget <= Math.max(0, saldo) + 1e-3, `semana ${i}: ${budget} de ${saldo}`)
+          saldo -= budget
         })
       }),
       execucoes(200),
     )
   })
 
-  it('a semana atual é a mesma na Lista e em Gastos, em centavos inteiros', () => {
-    fc.assert(
+  it('a semana atual é a mesma na Lista e em Gastos, em centavos inteiros', async () => {
+    await fc.assert(
       fc.property(cenario, (c) => {
         const { base, evolucao } = montar(c)
         const { budget } = projetarBudget(base)

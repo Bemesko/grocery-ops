@@ -13,15 +13,18 @@ import {
 } from './recargas.ts'
 import { semanasDoCiclo, somarDias, ultimoDiaDoMes, type SemanaBudget } from './datas.ts'
 import { somarMeses } from './periodos.ts'
+import { entradasDaReserva, reservaDoMes, type ReservaMensal } from './reserva.ts'
 
 export interface BaseBudget {
   configurado: boolean
-  /** Saldo atual do VR: último ajuste + recargas − compras finalizadas depois dele. */
+  /** Saldo atual do VR: último ajuste + recargas − compras finalizadas e marmitas depois dele. */
   saldo: number
+  /** Parte do saldo ainda guardada para as marmitas do mês (ausente = 0). */
+  reservado?: number
   /** Compras finalizadas que contam para a semana atual. */
   gastoPeriodo: number
   /**
-   * O que há para a semana atual: saldo + gastoPeriodo, mais a recarga que cai até a ida e
+   * O que há para a semana atual: saldo − reservado + gastoPeriodo, mais a recarga que cai até a ida e
    * menos a que caiu depois dela (conta na semana seguinte).
    */
   saldoInicioPeriodo: number
@@ -47,15 +50,18 @@ export interface ProjecaoBudget {
   proximasSemanas: number | null
   /** Quantas semanas seguidas ficam com `proximasSemanas`. */
   semanasDepois: number
+  /** O que sobra para o mercado, sem o que está guardado para as marmitas. */
   saldoApos: number
   faltaSaldo: boolean
+  /** Quanto da compra sai do dinheiro das marmitas (0 = nada, ou falta até no saldo todo). */
+  usaReserva: number
   /** Última semana do mês, sem recarga mensal cadastrada. */
   ultimoPeriodo: boolean
 }
 
 /** `compra`: total da compra em andamento (ainda fora de gastoPeriodo). */
 export function projetarBudget(b: BaseBudget, compra = 0): ProjecaoBudget {
-  const { proximas } = b
+  const { proximas, reservado = 0 } = b
   const budget = Math.round(orcamentoNoPlano(b.saldoInicioPeriodo, idaDa(b), proximas))
   const usado = b.gastoPeriodo + compra
   const depois = simularSemanas(b.saldoInicioPeriodo - usado, proximas).map(Math.round)
@@ -71,8 +77,9 @@ export function projetarBudget(b: BaseBudget, compra = 0): ProjecaoBudget {
     semanalNormal: normal[0] ?? null,
     proximasSemanas: depois[0] ?? null,
     semanasDepois: outra < 0 ? iguais.length : outra,
-    saldoApos: b.saldo - compra,
+    saldoApos: b.saldo - reservado - compra,
     faltaSaldo: compra > b.saldo,
+    usaReserva: compra > b.saldo ? 0 : Math.max(0, Math.min(compra, compra - (b.saldo - reservado))),
     ultimoPeriodo: !proximas.length,
   }
 }
@@ -99,8 +106,9 @@ export interface PlanoRecargas {
   /** Semanas dos meses seguintes. */
   depois: SemanaBudget[]
   mensais: RecargaMensal[]
-  /** Recargas (mensais e extras) que caíram ou vão cair nas semanas do mês e de `depois`. */
+  /** Recargas (mensais e extras) e reservas das semanas do mês e de `depois`. */
   entradas: Entrada[]
+  reservas?: ReservaMensal[]
 }
 
 // Meses depois do mostrado que entram no plano: a última semana dele divide o dinheiro até
@@ -114,7 +122,7 @@ const MESES_DE_PLANO = 3
 export function planoDoMes(
   mes: string,
   p: number,
-  { mensais, extras }: { mensais: RecargaMensal[]; extras: Entrada[] },
+  { mensais, extras, reservas = [] }: { mensais: RecargaMensal[]; extras: Entrada[]; reservas?: ReservaMensal[] },
   ultimo = mes,
 ): PlanoRecargas {
   // Depois da última ida do mês anterior: a recarga entre ela e o dia 1 conta neste mês.
@@ -127,8 +135,12 @@ export function planoDoMes(
   const ate = depois.at(-1)?.fim ?? ultimoDiaDoMes(`${mes}-01`)
   // As extras contam na semana em que caem; as do mês anterior já ficaram nele.
   const doMes = extras.filter((e) => e.dia >= `${mes}-01` && e.dia <= ate)
-  const entradas = [...mensais.flatMap((r) => ocorrencias(r, de, ate)), ...doMes].sort((a, b) => a.dia.localeCompare(b.dia))
-  return { depois, mensais, entradas }
+  const entradas = [
+    ...mensais.flatMap((r) => ocorrencias(r, de, ate)),
+    ...doMes,
+    ...entradasDaReserva(reservas, `${mes}-01`, ate),
+  ].sort((a, b) => a.dia.localeCompare(b.dia))
+  return { depois, mensais, entradas, reservas }
 }
 
 /** Plano das semanas, com as entradas na semana em que contam. */
@@ -139,8 +151,8 @@ export function planoDasSemanas(semanas: SemanaBudget[], entradas: Entrada[], ho
 }
 
 /**
- * O que havia para gastar no início da semana `i`. `saldo` já tem as recargas caídas até
- * `ate`: saem as que contam em semanas depois de `i` e entram as que ainda vão cair até ela.
+ * O que havia para gastar no início da semana `i`. `saldo` é o livre para o mercado (sem o que
+ * está reservado) e já tem as recargas caídas até `ate`: saem as que contam em semanas depois de `i` e entram as que ainda vão cair até ela.
  */
 export function saldoDaSemana(saldo: number, gastoDali: number, plano: SemanaPlano[], entradas: Entrada[], i: number, ate: string) {
   const ateAqui = new Set(plano.slice(0, i + 1).flatMap((s) => s.entradas))
@@ -157,14 +169,15 @@ export function saldoDaSemana(saldo: number, gastoDali: number, plano: SemanaPla
  * de trás para frente: `saldoFim` (saldo depois de todas as compras do mês até agora) mais o
  * que foi gasto da semana em diante, menos as recargas que contam depois dela. Assim o mês
  * passado é visto com o saldo corrigido pelos ajustes, e a semana atual bate com o cabeçalho
- * da lista. Uma semana passada só conhece as recargas mensais cadastradas até ela.
+ * da lista. Uma semana passada só conhece as recargas mensais cadastradas até ela, e espera para
+ * os meses seguintes a reserva que valia no mês dela.
  */
 export function evolucaoSemanas(
   semanas: SemanaBudget[],
   gastoPorSemana: Map<string, number>,
   saldoFim: number | null,
   hoje: string,
-  { depois, mensais, entradas }: PlanoRecargas = { depois: [], mensais: [], entradas: [] },
+  { depois, mensais, entradas, reservas = [] }: PlanoRecargas = { depois: [], mensais: [], entradas: [] },
 ): SemanaEvolucao[] {
   const situacao = (s: { inicio: string; fim: string }) =>
     s.fim < hoje ? 'passada' : s.inicio > hoje ? 'futura' : 'atual'
@@ -179,7 +192,10 @@ export function evolucaoSemanas(
     const conhecidas = mensais
       .filter((r) => r.desde <= s.fim && (r.ate === null || r.ate >= s.fim))
       .flatMap((r) => ocorrencias(r, somarDias(idaDa(s), 1), todas.at(-1)!.fim, true))
-    return planoDasSemanas(todas, conhecidas, hoje).slice(i + 1)
+    const mes = s.fim.slice(0, 7)
+    const reserva = [{ mes, valor: reservaDoMes(reservas, mes) }]
+    const esperadas = entradasDaReserva(reserva, somarDias(idaDa(s), 1), todas.at(-1)!.fim)
+    return planoDasSemanas(todas, [...conhecidas, ...esperadas], hoje).slice(i + 1)
   }
 
   let gastoDali = 0
@@ -194,7 +210,7 @@ export function evolucaoSemanas(
       const saldo = saldoDaSemana(saldoFim, gastoDali, plano, entradas, i, ate)
       budget = Math.round(orcamentoNoPlano(saldo, idaDa(s), seguintes))
     }
-    const recargas = plano[i]!.entradas
+    const recargas = plano[i]!.entradas.filter((e) => !e.reserva)
     resultado.unshift({ ...s, budget, gasto, situacao: situacao(s), ...(recargas.length ? { recargas } : {}) })
   }
   // A semana atual guarda o orçamento inteiro dela (#64): uma compra pequena antes da ida
