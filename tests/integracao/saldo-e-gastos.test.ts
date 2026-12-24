@@ -129,7 +129,7 @@ describe('gastos', () => {
     assert.equal(g.projecao, false)
   })
 
-  it('mês futuro (#67): semanas projetadas pela recarga mensal, sem gasto', async () => {
+  it('mês futuro (#67): semanas projetadas pelas recargas, sem gasto', async () => {
     const proximo = somarDias(`${hojeSP().slice(0, 7)}-01`, 32).slice(0, 7)
     const sem = conforme(contrato.gastos, await api.get(`/api/gastos?periodo=${proximo}`))
     assert.equal(sem.projecao, true)
@@ -137,17 +137,18 @@ describe('gastos', () => {
     assert.ok(sem.semanas!.length >= 4)
     assert.ok(sem.semanas!.every((x) => x.budget === null && x.gasto === 0 && x.situacao === 'futura'))
 
-    assert.equal((await api.put('/api/configuracao', { recargaMensal: 120_000 })).status, 200)
+    const r = conforme(contrato.recargas, await api.post('/api/recargas', { nome: 'VR', valor: 120_000, dia: 1 }))
     const g = conforme(contrato.gastos, await api.get(`/api/gastos?periodo=${proximo}`))
     const n = g.semanas!.length
     assert.equal(g.saldo, 120_000)
+    // No dia 1 a recarga de hoje também entra; sem saldo informado, o mês atual parte dela.
     assert.ok(g.semanas!.every((x) => Math.abs(x.budget! - 120_000 / n) <= 1))
+    assert.deepEqual(g.semanas![0]!.recargas!.map((x) => x.dia), [`${proximo}-01`])
     // Mais de 12 meses à frente não projeta.
     const longe = conforme(contrato.gastos, await api.get(`/api/gastos?periodo=${Number(hojeSP().slice(0, 4)) + 2}-01`))
     assert.equal(longe.semanas, null)
-    // Apagar a recarga.
-    await api.put('/api/configuracao', { recargaMensal: 0 })
-    assert.equal((await api.get<{ recargaMensal: number | null }>('/api/configuracao')).corpo.recargaMensal, null)
+    await api.del(`/api/recargas/${r.recargas[0]!.id}`)
+    assert.equal(conforme(contrato.gastos, await api.get(`/api/gastos?periodo=${proximo}`)).saldo, null)
   })
 
   it('compra manual (#65): só o total, conta no saldo e aparece em "Compras sem itens"', async () => {

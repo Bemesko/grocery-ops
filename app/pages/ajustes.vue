@@ -28,15 +28,14 @@
           <div v-if="projecao.proximasSemanas !== null" class="linha suave">
             <span class="cresce">
               {{ projecao.semanasDepois === 1 ? 'Semana seguinte' : `Próximas ${projecao.semanasDepois} semanas` }}
-              (até a recarga)
             </span>
             <span class="num">{{ formatarDinheiro(projecao.proximasSemanas) }}{{ projecao.semanasDepois > 1 ? ' cada' : '' }}</span>
           </div>
-          <p v-else class="suave">Última semana do ciclo: o que sobrar passa para o próximo mês.</p>
+          <p v-else class="suave">Última semana do mês: o que sobrar passa para o próximo.</p>
         </template>
         <p v-else class="suave">
-          Informe o saldo somado dos VRs. O orçamento da semana é o saldo dividido pelas semanas que faltam até a
-          recarga do dia 1.
+          Informe o saldo somado dos VRs. O orçamento da semana divide esse saldo e as próximas recargas em semanas
+          o mais iguais possível, sem contar com dinheiro que ainda não caiu.
         </p>
         <form class="ajuste" @submit.prevent="ajustarSaldo">
           <div class="linha">
@@ -49,27 +48,76 @@
           </label>
         </form>
         <p class="suave dica">
-          Ajuste quando quiser (depois da recarga, ou ao conferir o app do VR): os orçamentos são recalculados
-          na hora, e o que a semana já gastou continua contando nela. Para um mês passado, informe o saldo do
-          dia da recarga (por exemplo, o dia 1): as compras daquele dia em diante saem dele.
+          As recargas cadastradas abaixo entram sozinhas no saldo. Ajuste para corrigir (ao conferir o app do VR):
+          os orçamentos são recalculados na hora, e o que a semana já gastou continua contando nela. O saldo
+          informado já inclui a recarga que cai no mesmo dia. Para um mês passado, informe o saldo do primeiro
+          dia dele: as compras daquele dia em diante saem dele.
         </p>
         <label for="dia-preferido">Dia de ir ao mercado</label>
         <select id="dia-preferido" :value="diaPreferidoAtual" @change="mudarDiaPreferido(($event.target as HTMLSelectElement).value)">
           <option v-for="(nome, i) in NOMES_DIAS" :key="nome" :value="i">{{ nome }}</option>
         </select>
         <p class="suave dica">
-          Compras de segunda e terça contam para a semana corrente; de quarta a domingo, para a seguinte. Cada
-          semana sai do saldo do mês em que cai o dia de ir ao mercado.
+          Compras de segunda e terça contam para a semana corrente; de quarta a domingo, para a seguinte. Uma
+          recarga conta para a primeira ida ao mercado no dia dela ou depois.
         </p>
-        <label for="recarga-mensal">Recarga mensal do VR</label>
-        <form class="linha" @submit.prevent="salvarRecarga">
-          <CampoValor id="recarga-mensal" v-model="recargaTexto" class="cresce" placeholder="Recarga do mês (R$)" />
-          <button type="submit" class="primario" :disabled="!recargaMudou">Salvar</button>
+        <h3>Recargas mensais</h3>
+        <ul v-if="recargas.recargas.length" class="simples recargas" aria-label="Recargas mensais">
+          <li v-for="r in recargas.recargas" :key="r.id" class="linha">
+            <span class="cresce">
+              {{ r.nome }}
+              <span class="suave detalhe">todo dia {{ r.dia }} · próxima em {{ diaCurto(r.proxima) }}</span>
+            </span>
+            <span class="num">{{ formatarDinheiro(r.valor) }}</span>
+            <button type="button" class="icone" :aria-label="`Editar recarga ${r.nome}`" @click="editarRecarga(r)">✎</button>
+            <button type="button" class="icone" :aria-label="`Apagar recarga ${r.nome}`" @click="apagarRecarga(r)">🗑</button>
+          </li>
+        </ul>
+        <form class="recarga" aria-label="Recarga mensal" @submit.prevent="salvarRecarga">
+          <input v-model="recarga.nome" maxlength="40" placeholder="De quem é o VR" aria-label="Nome da recarga" />
+          <div class="linha">
+            <CampoValor v-model="recarga.valor" class="cresce" placeholder="Valor (R$)" aria-label="Valor da recarga" />
+            <label class="linha">
+              <span class="suave">Dia</span>
+              <input v-model.number="recarga.dia" type="number" min="1" max="31" inputmode="numeric" class="dia" aria-label="Dia da recarga" />
+            </label>
+          </div>
+          <div class="linha acoes">
+            <button v-if="recarga.id" type="button" class="texto" @click="limparRecarga">Cancelar</button>
+            <button type="submit" class="primario" :disabled="!recargaValida">
+              {{ recarga.id ? 'Salvar recarga' : 'Adicionar recarga' }}
+            </button>
+          </div>
         </form>
         <p class="suave dica">
-          Usada na projeção dos próximos meses em Gastos: a recarga dividida pelas semanas do mês. Deixe em branco
-          para não projetar.
+          O valor entra no saldo no dia dela, todo mês. Se você mudar uma recarga que já caiu neste mês, a mudança
+          vale a partir do mês que vem.
         </p>
+        <h3>Recarga extra</h3>
+        <form class="recarga" aria-label="Recarga extra" @submit.prevent="salvarExtra">
+          <input v-model="extra.nome" maxlength="40" placeholder="Ex.: retroativo" aria-label="Nome da recarga extra" />
+          <div class="linha">
+            <CampoValor v-model="extra.valor" class="cresce" placeholder="Valor (R$)" aria-label="Valor da recarga extra" />
+            <input v-model="extra.dia" type="date" aria-label="Dia da recarga extra" />
+          </div>
+          <div class="linha acoes">
+            <button type="submit" class="primario" :disabled="!extraValida">Adicionar extra</button>
+          </div>
+        </form>
+        <p class="suave dica">
+          Cai uma vez só e aumenta o orçamento das semanas até perto de um mês depois. Se a data ainda é incerta,
+          registre quando cair.
+        </p>
+        <ul v-if="recargas.extras.length" class="simples recargas" aria-label="Recargas extras">
+          <li v-for="x in recargas.extras" :key="x.id" class="linha">
+            <span class="cresce">
+              {{ x.nome }}
+              <span class="suave detalhe">{{ diaCurto(x.dia) }} · {{ SITUACAO_EXTRA[x.situacao] }}</span>
+            </span>
+            <span class="num">{{ formatarDinheiro(x.valor) }}</span>
+            <button type="button" class="icone" :aria-label="`Apagar recarga extra ${x.nome}`" @click="apagarExtra(x)">🗑</button>
+          </li>
+        </ul>
         <details v-if="saldo?.ajustes.length">
           <summary class="suave">Ajustes anteriores</summary>
           <ul class="simples">
@@ -198,7 +246,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Categoria, Configuracao, EstadoAlexa, Mercado } from '../../shared/types/api'
+import type { Categoria, Configuracao, EstadoAlexa, Mercado, Recargas } from '../../shared/types/api'
 import type { BaseBudget } from '../../shared/utils/budget'
 
 interface Saldo {
@@ -237,9 +285,21 @@ const { itens, recarregar: recarregarItens } = useItens()
 
 const projecao = computed(() => (saldo.value?.budget.configurado ? projetarBudget(saldo.value.budget) : null))
 const diaPreferidoAtual = ref(DIA_PREFERIDO_PADRAO)
-const recargaAtual = ref<number | null>(null)
-const recargaTexto = ref('')
-const recargaMudou = computed(() => (parseDinheiro(recargaTexto.value) ?? null) !== recargaAtual.value)
+const SITUACAO_EXTRA: Record<Recargas['extras'][number]['situacao'], string> = {
+  futura: 'ainda não caiu',
+  somada: 'somada ao saldo',
+  incluida: 'já estava no último saldo ajustado',
+  sem_saldo: 'informe o saldo para ela contar',
+}
+const recargas = ref<Recargas>({ recargas: [], extras: [] })
+const recarga = ref<{ id: number | null; nome: string; valor: string; dia: number | '' }>({ id: null, nome: '', valor: '', dia: '' })
+const extra = ref({ nome: '', valor: '', dia: hoje })
+const salvandoRecarga = ref(false)
+const recargaValida = computed(() => {
+  const { nome, valor, dia } = recarga.value
+  return Boolean(nome.trim() && parseDinheiro(valor)) && Number.isInteger(dia) && Number(dia) >= 1 && Number(dia) <= 31
+})
+const extraValida = computed(() => Boolean(extra.value.nome.trim() && parseDinheiro(extra.value.valor) && extra.value.dia))
 
 async function carregarSaldo() {
   saldo.value = (await tentar(() => $fetch<Saldo>('/api/saldo'))) ?? null
@@ -272,8 +332,9 @@ onMounted(() => {
   tentar(() => $fetch<Configuracao>('/api/configuracao')).then((c) => {
     if (!c) return
     diaPreferidoAtual.value = c.diaPreferido
-    recargaAtual.value = c.recargaMensal
-    recargaTexto.value = dinheiroParaCampo(c.recargaMensal)
+  })
+  tentar(() => $fetch<Recargas>('/api/recargas')).then((r) => {
+    if (r) recargas.value = r
   })
   carregarMercados()
   carregarImportacoes()
@@ -300,6 +361,8 @@ async function ajustarSaldo() {
   saldoDia.value = hoje
   avisar(dia === hoje ? 'Saldo ajustado' : `Saldo de ${diaCurto(dia)} registrado`)
   await carregarSaldo()
+  // O ajuste pode passar a incluir uma recarga extra.
+  recargas.value = (await tentar(() => $fetch<Recargas>('/api/recargas'))) ?? recargas.value
 }
 
 async function mudarDiaPreferido(valor: string) {
@@ -310,13 +373,48 @@ async function mudarDiaPreferido(valor: string) {
   await carregarSaldo()
 }
 
+async function mudarRecargas(acao: () => Promise<Recargas>, aviso: string) {
+  const r = await tentar(acao)
+  if (!r) return false
+  recargas.value = r
+  avisar(aviso)
+  await carregarSaldo()
+  return true
+}
+function limparRecarga() {
+  recarga.value = { id: null, nome: '', valor: '', dia: '' }
+}
+function editarRecarga(r: Recargas['recargas'][number]) {
+  recarga.value = { id: r.id, nome: r.nome, valor: dinheiroParaCampo(r.valor), dia: r.dia }
+}
 async function salvarRecarga() {
-  const valor = parseDinheiro(recargaTexto.value) ?? 0
-  const c = await tentar(() => $fetch<Configuracao>('/api/configuracao', { method: 'PUT', body: { recargaMensal: valor } }))
-  if (!c) return
-  recargaAtual.value = c.recargaMensal
-  recargaTexto.value = dinheiroParaCampo(c.recargaMensal)
-  avisar(c.recargaMensal === null ? 'Recarga mensal removida' : 'Recarga mensal salva')
+  if (!recargaValida.value || salvandoRecarga.value) return
+  salvandoRecarga.value = true
+  const { id, nome, valor, dia } = recarga.value
+  const body = { nome, valor: parseDinheiro(valor), dia }
+  const ok = await mudarRecargas(
+    () => (id ? $fetch<Recargas>(`/api/recargas/${id}`, { method: 'PATCH', body }) : $fetch<Recargas>('/api/recargas', { method: 'POST', body })),
+    'Recarga salva',
+  )
+  salvandoRecarga.value = false
+  if (ok) limparRecarga()
+}
+async function apagarRecarga(r: Recargas['recargas'][number]) {
+  if (!confirm(`Apagar a recarga ${r.nome}? O que já caiu continua no saldo.`)) return
+  const ok = await mudarRecargas(() => $fetch<Recargas>(`/api/recargas/${r.id}`, { method: 'DELETE' }), 'Recarga apagada')
+  if (ok && recarga.value.id === r.id) limparRecarga()
+}
+async function salvarExtra() {
+  if (!extraValida.value || salvandoRecarga.value) return
+  salvandoRecarga.value = true
+  const body = { nome: extra.value.nome, valor: parseDinheiro(extra.value.valor), dia: extra.value.dia }
+  const ok = await mudarRecargas(() => $fetch<Recargas>('/api/recargas/extras', { method: 'POST', body }), 'Recarga extra salva')
+  salvandoRecarga.value = false
+  if (ok) extra.value = { nome: '', valor: '', dia: hoje }
+}
+async function apagarExtra(x: Recargas['extras'][number]) {
+  if (!confirm(`Apagar a recarga extra ${x.nome}? ${x.situacao === 'somada' ? 'O valor sai do saldo.' : ''}`)) return
+  await mudarRecargas(() => $fetch<Recargas>(`/api/recargas/extras/${x.id}`, { method: 'DELETE' }), 'Recarga extra apagada')
 }
 
 async function criarMercado() {
@@ -463,6 +561,37 @@ section {
 .acoes {
   justify-content: flex-end;
   margin-top: 0.75rem;
+}
+
+.recarga {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.recarga .dia {
+  width: 4.5rem;
+}
+
+.recarga label {
+  margin: 0;
+}
+
+.recarga input[type='date'] {
+  flex: none;
+  width: 10rem;
+}
+
+.recarga .acoes {
+  margin-top: 0;
+}
+
+.recargas {
+  margin-bottom: 0.75rem;
+}
+
+.recargas .detalhe {
+  display: block;
+  font-size: 0.8rem;
 }
 
 .versao {

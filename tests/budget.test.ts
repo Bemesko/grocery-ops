@@ -95,6 +95,9 @@ describe('semanasDoCiclo', () => {
   })
 })
 
+/** `n` semanas depois da atual, no mesmo mês e sem recarga. */
+const semRecarga = (n: number) => ['2026-11-13', '2026-11-20', '2026-11-27'].slice(0, n).map((ida) => ({ ida, entradas: [] }))
+
 function base(parcial: Partial<BaseBudget>): BaseBudget {
   return {
     configurado: true,
@@ -105,8 +108,7 @@ function base(parcial: Partial<BaseBudget>): BaseBudget {
     inicio: '2026-11-01',
     fim: '2026-11-10',
     diaPreferido: '2026-11-06',
-    fimCiclo: '2026-11-30',
-    semanasRestantes: 4,
+    proximas: semRecarga(3),
     ...parcial,
   }
 }
@@ -129,7 +131,7 @@ describe('projetarBudget', () => {
   })
 
   it('última semana do ciclo não tem próximas semanas', () => {
-    const p = projetarBudget(base({ saldo: 200_00, saldoInicioPeriodo: 200_00, semanasRestantes: 1 }), 50_00)
+    const p = projetarBudget(base({ saldo: 200_00, saldoInicioPeriodo: 200_00, proximas: [] }), 50_00)
     assert.equal(p.budget, 200_00)
     assert.equal(p.proximasSemanas, null)
     assert.equal(p.ultimoPeriodo, true)

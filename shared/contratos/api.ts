@@ -11,6 +11,10 @@ const unidade = z.enum(['un', 'kg'])
 
 export const embalagem = z.object({ qtd: z.number().positive(), unidade: z.enum(['g', 'kg', 'ml', 'l', 'un']) }).strict()
 
+const entrada = z
+  .object({ recarga: z.number().int().nullable(), nome: z.string(), valor: centavos, dia })
+  .strict()
+
 export const baseBudget = z
   .object({
     configurado: z.boolean(),
@@ -21,8 +25,7 @@ export const baseBudget = z
     inicio: dia,
     fim: dia,
     diaPreferido: dia,
-    fimCiclo: dia,
-    semanasRestantes: z.number().int().nonnegative(),
+    proximas: z.array(z.object({ ida: dia, entradas: z.array(entrada) }).strict()),
   })
   .strict()
 
@@ -203,6 +206,7 @@ export const semanaEvolucao = z
     gasto: centavos,
     situacao: z.enum(['passada', 'atual', 'futura']),
     repassado: centavos.optional(),
+    recargas: z.array(entrada).optional(),
   })
   .strict()
 
@@ -232,6 +236,25 @@ export const saldo = z
   .object({
     budget: baseBudget,
     ajustes: z.array(z.object({ id: z.number().int(), em: instante, saldo: centavos }).strict()),
+  })
+  .strict()
+
+export const recargas = z
+  .object({
+    recargas: z.array(
+      z.object({ id: z.number().int(), nome: z.string(), valor: centavos, dia: z.number().int().min(1).max(31), proxima: dia }).strict(),
+    ),
+    extras: z.array(
+      z
+        .object({
+          id: z.number().int(),
+          nome: z.string(),
+          valor: centavos,
+          dia,
+          situacao: z.enum(['futura', 'somada', 'incluida', 'sem_saldo']),
+        })
+        .strict(),
+    ),
   })
   .strict()
 

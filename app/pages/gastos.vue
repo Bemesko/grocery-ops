@@ -59,10 +59,11 @@
         </div>
         <p v-if="g.projecao" class="aviso info">
           <template v-if="g.saldo !== null">
-            Projeção: recarga de {{ formatarDinheiro(g.saldo) }} dividida pelas semanas do mês.
+            Projeção: {{ formatarDinheiro(g.saldo) }} de recargas neste mês, gastando o orçamento de cada semana
+            até lá.
           </template>
           <template v-else>
-            Defina a <NuxtLink to="/ajustes#saldo">recarga mensal do VR</NuxtLink> para ver o orçamento projetado.
+            Cadastre as <NuxtLink to="/ajustes#saldo">recargas do VR</NuxtLink> para ver o orçamento projetado.
           </template>
         </p>
 
@@ -120,6 +121,9 @@
                     · as próximas semanas ficaram com {{ formatarDinheiro(proximasDoEstouro) }}
                   </template>
                 </span>
+                <span v-for="(r, n) in s.recargas" :key="n" class="diferenca desce">
+                  + {{ formatarDinheiro(r.valor) }} em {{ diaMes(r.dia) }} ({{ r.nome }})
+                </span>
                 <span v-if="s.repassado" class="diferenca sobe">
                   −{{ formatarDinheiro(s.repassado) }} pelo estouro da semana de {{ diaMes(semanaAtual!.segunda) }}
                 </span>
@@ -127,8 +131,8 @@
             </li>
           </ul>
           <p v-if="!temBudget && !g.projecao" class="suave">
-            Sem ajuste de saldo neste mês: só o gasto. O orçamento aparece a partir de um
-            <NuxtLink to="/ajustes#saldo">ajuste de saldo</NuxtLink> no mês.
+            Sem saldo conhecido neste mês: só o gasto. O orçamento aparece com um
+            <NuxtLink to="/ajustes#saldo">ajuste de saldo</NuxtLink> no mês, ou com as recargas cadastradas.
           </p>
         </template>
 
