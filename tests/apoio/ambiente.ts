@@ -70,6 +70,8 @@ export const TABELAS = [
   'saldo_ajuste',
   'recarga',
   'recarga_extra',
+  'reserva_marmitas',
+  'marmita',
   'importacao',
 ]
 

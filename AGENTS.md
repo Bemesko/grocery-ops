@@ -35,6 +35,7 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 
 - `make test` (WSL): pre-commit completo, incluindo kubeconform + kube-linter de `deploy/` (componentes entram pelos overlays)
 - `make integracao` e `make e2e-app` (WSL, depois de `make db install build-app`): integração + contrato (API real, Postgres, HA e SEFAZ falsos em `tests/apoio`, schemas `zod` em `shared/contratos`) e Playwright no celular. No CI rodam em PRs e na `main` (job `app`): rode os dois no WSL antes de abrir o PR. Mudou o formato de uma resposta da API? Atualize `shared/contratos/api.ts`
+- Regra de dinheiro ou de calendário em `shared/utils`: além dos exemplos, escreva uma propriedade (`tests/propriedades`, com `fast-check` e os geradores de `tests/apoio/geradores.ts`; `make unit` roda). Sempre `await fc.assert(...)`: na v5 ele é assíncrono, e sem o `await` a falha escapa do teste. Falhou? A saída traz a semente e o menor caso, que vira também um teste de exemplo
 - Fixtures de NFC-e são sempre fictícias (`tests/fixtures`): nunca uma nota real
 - `make run`: imagem de produção com raiz read-only, como no cluster, com o Postgres do `make db`
 - CI `e2e`: k3s no runner, imagem do próprio job, `deploy/overlays/ci` Available + `/healthz` + API com o banco + traces e métricas chegando ao coletor

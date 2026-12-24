@@ -78,6 +78,35 @@ test('duas recargas mensais e uma extra: saldo, próxima data e projeção', asy
   await expect(page.locator('main')).toContainText('(VR B)')
 })
 
+test('reserva das marmitas: sai do orçamento, avisa quando passa e aparece em Gastos', async ({ page }) => {
+  await api('POST', '/api/saldo', { saldo: 100_000 })
+  await page.goto('/ajustes')
+  await page.waitForLoadState('networkidle')
+  const marmitas = page.locator('#marmitas')
+  await marmitas.getByLabel('Reserva por mês').fill('500,00')
+  await marmitas.getByRole('button', { name: 'Reservar' }).click()
+  await expect(marmitas).toContainText('R$ 500,00 ainda reservados')
+  await expect(page.locator('#saldo')).toContainText('Livre para o mercado')
+
+  const valor = marmitas.getByLabel('Valor das marmitas')
+  await valor.fill('540,00')
+  await expect(marmitas).toContainText('Passa R$ 40,00 do que está reservado')
+  await marmitas.getByRole('button', { name: 'Registrar pagamento' }).click()
+  await expect(marmitas).toContainText('Passou R$ 40,00 da reserva')
+  await expect(page.locator('#saldo .linha').first()).toContainText('R$ 460,00')
+
+  await page.goto('/gastos')
+  await expect(page.locator('.marmitas')).toContainText('R$ 540,00 pagos de R$ 500,00 reservados')
+
+  await page.goto('/ajustes')
+  await page.waitForLoadState('networkidle')
+  await marmitas.getByText('Últimos pagamentos').click()
+  page.once('dialog', (d) => d.accept())
+  await marmitas.getByRole('button', { name: /Apagar pagamento de/ }).click()
+  await expect(marmitas).toContainText('R$ 500,00 ainda reservados')
+  await expect(page.locator('#saldo .linha').first()).toContainText('R$ 1.000,00')
+})
+
 test('gastos do mês por categoria', async ({ page }) => {
   await compraFinalizada('Detergente', 2_500, 7)
   await compraFinalizada('Arroz', 1_000, CATEGORIA.mercearia)

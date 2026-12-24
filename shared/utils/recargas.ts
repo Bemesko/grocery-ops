@@ -26,8 +26,10 @@ export interface RecargaAvulsa {
 
 /** Uma recarga que caiu ou vai cair num dia. */
 export interface Entrada {
-  /** id da recarga mensal; null = extra. */
+  /** id da recarga mensal; null = extra ou reserva. */
   recarga: number | null
+  /** Dinheiro que sai do mercado para as marmitas (shared/utils/reserva.ts): `valor` negativo. */
+  reserva?: true
   nome: string
   valor: number
   dia: string
@@ -78,7 +80,7 @@ export function semanaDaEntrada(
   e: Entrada,
   hoje: string,
 ): number {
-  if (e.recarga === null && e.dia <= hoje) return semanas.findIndex((s) => e.dia <= s.fim)
+  if (e.recarga === null && !e.reserva && e.dia <= hoje) return semanas.findIndex((s) => e.dia <= s.fim)
   return semanas.findIndex((s) => e.dia <= idaDa(s))
 }
 
@@ -108,6 +110,9 @@ export function semanasNoHorizonte(ida: string, seguintes: SemanaPlano[]): numbe
  *
  * Exemplo: saldo de 800 e [0, 0, 0, 800] → 200. A divisão por 5 daria 320, mas os outros 800
  * só caem na última semana: até a véspera dela há 800 para 4 semanas.
+ *
+ * Uma entrada negativa (a reserva das marmitas) não precisa de medida própria: ela só diminui
+ * os totais seguintes, medidos na próxima véspera ou no fim.
  */
 export function orcamentoDaSemana(saldo: number, entradas: number[]): number {
   let menor = Infinity
@@ -121,13 +126,13 @@ export function orcamentoDaSemana(saldo: number, entradas: number[]): number {
 }
 
 /**
- * `orcamentoDaSemana` com o horizonte tirado do plano. Só as recargas mensais são esperadas:
- * a extra conta a partir da semana dela, sem afrouxar as anteriores (a data pode atrasar).
+ * `orcamentoDaSemana` com o horizonte tirado do plano. Só as recargas mensais e a reserva das
+ * marmitas, que se repetem, são esperadas: a extra conta a partir da semana dela, sem afrouxar as anteriores (a data pode atrasar).
  * Nunca é negativo: o que falta sai das semanas seguintes.
  */
 export function orcamentoNoPlano(saldo: number, ida: string, seguintes: SemanaPlano[]): number {
   const n = semanasNoHorizonte(ida, seguintes)
-  const entradas = seguintes.slice(0, n).map((s) => somarEntradas(s.entradas.filter((e) => e.recarga !== null)))
+  const entradas = seguintes.slice(0, n).map((s) => somarEntradas(s.entradas.filter((e) => e.recarga !== null || e.reserva)))
   return Math.max(0, orcamentoDaSemana(saldo, entradas))
 }
 

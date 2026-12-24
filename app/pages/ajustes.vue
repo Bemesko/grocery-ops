@@ -16,6 +16,16 @@
             <span class="cresce">Saldo agora</span>
             <strong class="num">{{ formatarDinheiro(saldo.budget.saldo) }}</strong>
           </div>
+          <template v-if="saldo.budget.reservado">
+            <div class="linha suave">
+              <span class="cresce">Reservado para marmitas</span>
+              <span class="num">−{{ formatarDinheiro(saldo.budget.reservado) }}</span>
+            </div>
+            <div class="linha suave">
+              <span class="cresce">Livre para o mercado</span>
+              <span class="num">{{ formatarDinheiro(saldo.budget.saldo - saldo.budget.reservado) }}</span>
+            </div>
+          </template>
           <div class="linha suave">
             <span class="cresce">
               Semana de {{ diaCurto(saldo.budget.semana) }} · compras de {{ diaCurto(saldo.budget.inicio) }} a
@@ -126,6 +136,67 @@
             <li v-for="a in saldo.ajustes" :key="a.id" class="linha">
               <span class="cresce suave">{{ new Date(a.em).toLocaleString('pt-BR') }}</span>
               <span class="num">{{ formatarDinheiro(a.saldo) }}</span>
+            </li>
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <!-- Marmitas -->
+    <section id="marmitas">
+      <h2>Marmitas</h2>
+      <div class="cartao">
+        <template v-if="marmitas.reserva || marmitas.total">
+          <div class="linha">
+            <span class="cresce">Pago neste mês</span>
+            <span class="num">
+              <strong>{{ formatarDinheiro(marmitas.total) }}</strong>
+              <span v-if="marmitas.reserva" class="suave"> de {{ formatarDinheiro(marmitas.reserva) }}</span>
+            </span>
+          </div>
+          <p v-if="marmitas.reserva && marmitas.total > marmitas.reserva" class="aviso alerta">
+            Passou {{ formatarDinheiro(marmitas.total - marmitas.reserva) }} da reserva: a diferença saiu do orçamento do
+            mercado.
+          </p>
+          <p v-else-if="marmitas.reserva" class="suave dica">
+            {{ formatarDinheiro(marmitas.restante) }} ainda reservados. O que sobrar volta para o mercado no dia 1.
+          </p>
+        </template>
+        <p v-else class="suave">
+          Reserve a parte do VR que paga as marmitas: ela sai do orçamento do mercado antes de ser gasta.
+        </p>
+        <form class="linha ajuste" aria-label="Reserva das marmitas" @submit.prevent="salvarReserva">
+          <CampoValor v-model="reservaTexto" class="cresce" placeholder="Reserva por mês (R$)" aria-label="Reserva por mês" />
+          <button type="submit" class="primario" :disabled="parseDinheiro(reservaTexto) === null || salvandoMarmita">Reservar</button>
+        </form>
+        <p v-if="marmitas.recente" class="suave dica">
+          {{ marmitas.recente.meses === 1 ? 'No último mês com pagamento' : `Nos últimos ${marmitas.recente.meses} meses com pagamento` }}:
+          média de {{ formatarDinheiro(marmitas.recente.media) }}, maior mês {{ formatarDinheiro(marmitas.recente.maior) }}.
+        </p>
+        <p class="suave dica">Vale deste mês em diante. Para desligar, reserve 0,00.</p>
+        <h3>Registrar pagamento</h3>
+        <form class="recarga" aria-label="Pagamento de marmitas" @submit.prevent="salvarMarmita">
+          <div class="linha">
+            <CampoValor v-model="marmita.valor" class="cresce" placeholder="Valor (R$)" aria-label="Valor das marmitas" />
+            <input v-model="marmita.data" type="date" :max="hoje" aria-label="Dia do pagamento" />
+          </div>
+          <p v-if="excedente" class="aviso alerta">
+            Passa {{ formatarDinheiro(excedente) }} do que está reservado: a diferença sai do orçamento do mercado.
+          </p>
+          <div class="linha acoes">
+            <button type="submit" class="primario" :disabled="!marmitaValida || salvandoMarmita">Registrar pagamento</button>
+          </div>
+        </form>
+        <p class="suave dica">
+          O pagamento sai do saldo do VR, a não ser que o saldo tenha sido ajustado depois do dia dele.
+        </p>
+        <details v-if="marmitas.pagamentos.length">
+          <summary class="suave">Últimos pagamentos</summary>
+          <ul class="simples" aria-label="Pagamentos de marmitas">
+            <li v-for="m in marmitas.pagamentos" :key="m.id" class="linha">
+              <span class="cresce suave">{{ diaCompleto(m.data) }}</span>
+              <span class="num">{{ formatarDinheiro(m.valor) }}</span>
+              <button type="button" class="icone" :aria-label="`Apagar pagamento de ${diaCompleto(m.data)}`" @click="apagarMarmita(m)">🗑</button>
             </li>
           </ul>
         </details>
@@ -248,7 +319,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Categoria, Configuracao, EstadoAlexa, Mercado, Recargas } from '../../shared/types/api'
+import type { Categoria, Configuracao, EstadoAlexa, Marmitas, Mercado, Recargas } from '../../shared/types/api'
 import type { BaseBudget } from '../../shared/utils/budget'
 
 interface Saldo {
@@ -303,6 +374,18 @@ const recargaValida = computed(() => {
 })
 const extraValida = computed(() => Boolean(extra.value.nome.trim() && parseDinheiro(extra.value.valor) && extra.value.dia))
 
+const marmitas = ref<Marmitas>({ reserva: 0, total: 0, restante: 0, recente: null, pagamentos: [] })
+const reservaTexto = ref('')
+const marmita = ref({ valor: '', data: hoje })
+const salvandoMarmita = ref(false)
+const marmitaValida = computed(() => Boolean(parseDinheiro(marmita.value.valor) && marmita.value.data))
+/** Quanto o pagamento digitado passa da reserva deste mês (0 = cabe, ou é de outro mês). */
+const excedente = computed(() => {
+  const { valor, data } = marmita.value
+  if (!marmitas.value.reserva || data.slice(0, 7) !== hoje.slice(0, 7)) return 0
+  return Math.max(0, (parseDinheiro(valor) ?? 0) - marmitas.value.restante)
+})
+
 async function carregarSaldo() {
   saldo.value = (await tentar(() => $fetch<Saldo>('/api/saldo'))) ?? null
 }
@@ -337,6 +420,9 @@ onMounted(() => {
   })
   tentar(() => $fetch<Recargas>('/api/recargas')).then((r) => {
     if (r) recargas.value = r
+  })
+  tentar(() => $fetch<Marmitas>('/api/marmitas')).then((r) => {
+    if (r) marmitas.value = r
   })
   carregarMercados()
   carregarImportacoes()
@@ -417,6 +503,40 @@ async function salvarExtra() {
 async function apagarExtra(x: Recargas['extras'][number]) {
   if (!confirm(`Apagar a recarga extra ${x.nome}? ${x.situacao === 'somada' ? 'O valor sai do saldo.' : ''}`)) return
   await mudarRecargas(() => $fetch<Recargas>(`/api/recargas/extras/${x.id}`, { method: 'DELETE' }), 'Recarga extra apagada')
+}
+
+function diaCompleto(dia: string) {
+  return `${diaCurto(dia)}/${dia.slice(0, 4)}`
+}
+async function mudarMarmitas(acao: () => Promise<Marmitas>, aviso: string) {
+  if (salvandoMarmita.value) return false
+  salvandoMarmita.value = true
+  const r = await tentar(acao)
+  salvandoMarmita.value = false
+  if (!r) return false
+  marmitas.value = r
+  avisar(aviso)
+  await carregarSaldo()
+  return true
+}
+async function salvarReserva() {
+  const valor = parseDinheiro(reservaTexto.value)
+  if (valor === null) return
+  const ok = await mudarMarmitas(
+    () => $fetch<Marmitas>('/api/marmitas/reserva', { method: 'PUT', body: { valor } }),
+    valor ? 'Reserva salva' : 'Reserva desligada',
+  )
+  if (ok) reservaTexto.value = ''
+}
+async function salvarMarmita() {
+  if (!marmitaValida.value) return
+  const body = { valor: parseDinheiro(marmita.value.valor), data: marmita.value.data }
+  const ok = await mudarMarmitas(() => $fetch<Marmitas>('/api/marmitas', { method: 'POST', body }), 'Pagamento registrado')
+  if (ok) marmita.value = { valor: '', data: hoje }
+}
+async function apagarMarmita(m: Marmitas['pagamentos'][number]) {
+  if (!confirm(`Apagar o pagamento de ${diaCompleto(m.data)}?`)) return
+  await mudarMarmitas(() => $fetch<Marmitas>(`/api/marmitas/${m.id}`, { method: 'DELETE' }), 'Pagamento apagado')
 }
 
 async function criarMercado() {

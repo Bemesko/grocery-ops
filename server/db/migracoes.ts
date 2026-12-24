@@ -296,4 +296,22 @@ export const migracoes: { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // Parte do VR que paga marmitas. A reserva vale do mês dela até a próxima linha (0 = sem
+    // reserva). `em` da marmita diz se ela sai do saldo: só se for depois do último ajuste.
+    id: '014_marmitas',
+    sql: /* sql */ `
+      create table reserva_marmitas (
+        mes date primary key check (extract(day from mes) = 1),
+        valor_centavos int not null check (valor_centavos >= 0)
+      );
+
+      create table marmita (
+        id serial primary key,
+        data date not null,
+        em timestamptz not null,
+        valor_centavos int not null check (valor_centavos > 0)
+      );
+    `,
+  },
 ]

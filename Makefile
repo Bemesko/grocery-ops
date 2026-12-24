@@ -35,7 +35,7 @@ validate: ## kubeconform + kube-linter em deploy/ (base e overlays)
 
 unit: ## Testes das regras com node --test (instala as dependências se faltarem: a NFC-e usa node-html-parser)
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
-	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts'
+	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts'
 
 test: lint unit ## Tudo que roda sem cluster (o lint já inclui o validate)
 
