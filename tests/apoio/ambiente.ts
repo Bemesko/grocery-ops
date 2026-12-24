@@ -57,6 +57,7 @@ async function esperar(url: string, processo: ChildProcess, log: string[]) {
 
 /** Tabelas com dados de uso: limpas entre os testes, na ordem das dependências. */
 export const TABELAS = [
+  'operacao',
   'alexa_importado',
   'nfce_item',
   'compra_item',

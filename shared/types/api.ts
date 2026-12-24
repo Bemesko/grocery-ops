@@ -285,7 +285,6 @@ export interface Gastos {
   /** Mês futuro: as semanas são projetadas pela recarga mensal, sem gasto. */
   projecao: boolean
 }
-}
 
 /** Sincronização com a lista de compras da Alexa (via Home Assistant). */
 export interface EstadoAlexa {

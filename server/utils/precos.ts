@@ -1,4 +1,4 @@
-import type { CompraItem, PrecoReferencia, Variacao } from '../../shared/types/api'
+import type { CompraItem, PrecoReferencia } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
 import type { Sql } from './db'
 
@@ -29,20 +29,6 @@ export async function referencias(sql: Sql, antesDe?: Date): Promise<Map<string,
   return mapa
 }
 
-/** Referência mais recente do item fora de `mercadoId`. */
-export function referenciaOutroMercado(
-  refs: Map<string, Referencia>,
-  itemId: number,
-  mercadoId: number,
-): Referencia | null {
-  let melhor: Referencia | null = null
-  for (const r of refs.values()) {
-    if (r.itemId !== itemId || r.mercadoId === mercadoId) continue
-    if (!melhor || r.finalizadaEm > melhor.finalizadaEm) melhor = r
-  }
-  return melhor
-}
-
 /** Quantidade comprada na última vez, em qualquer mercado. */
 export async function ultimasQuantidades(sql: Sql): Promise<Map<number, number>> {
   const linhas = await sql`
@@ -54,45 +40,15 @@ export async function ultimasQuantidades(sql: Sql): Promise<Map<number, number>>
   return new Map(linhas.map((l) => [l.itemId as number, l.quantidade as number]))
 }
 
-/** Quantidade usada nas estimativas: a da lista, senão a última comprada, senão 1. */
-export function quantidadeEstimada(textoLista: string | null, ultima: number | undefined): number {
-  return quantidadeDoTexto(textoLista) ?? ultima ?? 1
-}
-
-/**
- * ↑↓ do preço em relação à compra anterior do item (no mesmo mercado; sem histórico nele,
- * no outro). Com embalagens de tamanhos diferentes, compara o preço por kg/L/un e aponta
- * reduflação.
- */
-export function variacao(
-  refs: Map<string, Referencia>,
-  nomesMercados: Map<number, string>,
-  itemId: number,
-  mercadoId: number,
-  preco: number,
-  embalagem: Embalagem | null = null,
-  variante: string | null = null,
-): Variacao | null {
-  const mesmo = refs.get(`${itemId}:${mercadoId}`)
-  const ref = mesmo ?? referenciaOutroMercado(refs, itemId, mercadoId)
-  if (!ref || ref.preco === 0) return null
-  let anterior = ref.preco
-  let atual = preco
-  let porConteudo: string | null = null
-  if (embalagem && ref.embalagem && mesmaBase(embalagem, ref.embalagem) && !mesmoConteudo(embalagem, ref.embalagem)) {
-    anterior = precoBase(ref.preco, ref.embalagem)
-    atual = precoBase(preco, embalagem)
-    porConteudo = rotuloBase(baseDe(embalagem.unidade))
+/** Referências por item, para as contas de shared/utils/estimativas.ts. */
+export function referenciasPorItem(refs: Map<string, Referencia>): Map<number, Referencia[]> {
+  const mapa = new Map<number, Referencia[]>()
+  for (const r of refs.values()) {
+    const doItem = mapa.get(r.itemId)
+    if (doItem) doItem.push(r)
+    else mapa.set(r.itemId, [r])
   }
-  // Marcas diferentes não são o mesmo produto: aí não dá para falar em reduflação.
-  const mesmaVariante = !variante || !ref.variante || normalizarNome(variante) === normalizarNome(ref.variante)
-  return {
-    anterior,
-    percentual: (atual - anterior) / anterior,
-    outroMercado: mesmo ? null : (nomesMercados.get(ref.mercadoId) ?? null),
-    porConteudo,
-    reduflacao: mesmaVariante ? detectarReduflacao(ref, { preco, embalagem }) : null,
-  }
+  return mapa
 }
 
 export async function nomesDosMercados(sql: Sql): Promise<Map<number, string>> {
@@ -114,14 +70,21 @@ export async function itensDaCompra(
     where ci.compra_id = ${compra.id}
     order by ci.id
   `
-  const refs = await referencias(sql, compra.finalizadaEm ?? undefined)
+  const refs = referenciasPorItem(await referencias(sql, compra.finalizadaEm ?? undefined))
   const nomes = await nomesDosMercados(sql)
   return linhas.map(({ embalagemQtd, embalagemUnidade, ...l }) => {
     const embalagem = embalagemDe(embalagemQtd, embalagemUnidade)
     return {
       ...(l as unknown as CompraItem),
       embalagem,
-      variacao: variacao(refs, nomes, l.itemId as number, compra.mercadoId, l.precoUnitario as number, embalagem, l.variante as string | null),
+      variacao: variacaoDePreco(
+        refs.get(l.itemId as number) ?? [],
+        nomes,
+        compra.mercadoId,
+        l.precoUnitario as number,
+        embalagem,
+        l.variante as string | null,
+      ),
     }
   })
 }
