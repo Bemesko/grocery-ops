@@ -213,7 +213,7 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
   function estimarLinha(l: ListaItem) {
     const item = itemPorId.get(l.itemId)
     if (!item) return
-    const qtd = quantidadeEstimada(l.quantidade, item.ultimaQuantidade)
+    const qtd = quantidadeEstimada(l.quantidade, item.ultimaQuantidade, item.unidade)
     Object.assign(l, estimarPorMercado(referenciasDoItem(item.precos), qtd, item.embalagem))
   }
 
@@ -403,7 +403,7 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
               : estimarNoMercado(
                   referenciasDoItem(item.precos),
                   emCurso.mercadoId,
-                  quantidadeEstimada(l.quantidade, item.ultimaQuantidade),
+                  quantidadeEstimada(l.quantidade, item.ultimaQuantidade, item.unidade),
                   item.embalagem,
                 )
           const { itemId, nome, categoriaId, unidade, quantidade, variante, prioritario, nestaIda } = l

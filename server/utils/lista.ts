@@ -20,7 +20,7 @@ export async function montarLista(sql: Sql): Promise<RespostaLista> {
   `
   return {
     itens: itens.map((li) => {
-      const qtd = quantidadeEstimada(li.quantidade, quantidades.get(li.itemId))
+      const qtd = quantidadeEstimada(li.quantidade, quantidades.get(li.itemId), li.unidade)
       return {
         ...li,
         ...estimarPorMercado(refs.get(li.itemId) ?? [], qtd, habituais.get(li.itemId) ?? null),

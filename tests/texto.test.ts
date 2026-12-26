@@ -1,7 +1,7 @@
 // Modo "ocultar valores" no formatarDinheiro. Rode com `make unit`.
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
-import { DINHEIRO_OCULTO, definirOcultarDinheiro, formatarDesde, formatarDinheiro, formatarDigitos } from '../shared/utils/texto.ts'
+import { DINHEIRO_OCULTO, definirOcultarDinheiro, formatarDesde, formatarDinheiro, formatarDigitos, quantidadeDoTexto, totalItem } from '../shared/utils/texto.ts'
 
 describe('formatarDinheiro', () => {
   afterEach(() => definirOcultarDinheiro(() => false))
@@ -54,5 +54,33 @@ describe('formatarDesde (#68)', () => {
   })
   it('a partir de 30 dias mostra a data', () => {
     assert.equal(formatarDesde(em('2026-10-12'), hoje), 'desde 12/10')
+  })
+})
+
+describe('quantidadeDoTexto (#127)', () => {
+  const casos: [string, number | null, number | null][] = [
+    // texto, em item por kg, em item por unidade
+    ['300 g', 0.3, null],
+    ['1.500 g', 1.5, null],
+    ['1,5 kg', 1.5, null],
+    ['1.500 kg', 1.5, null],
+    ['2 L', null, null],
+    ['500ml', null, null],
+    ['2 pacotes', null, 2],
+    ['2 un', null, 2],
+    ['2', 2, 2],
+    ['0', null, null],
+    ['um pouco', null, null],
+  ]
+  for (const [texto, kg, un] of casos) {
+    it(`"${texto}"`, () => assert.deepEqual([quantidadeDoTexto(texto, 'kg'), quantidadeDoTexto(texto, 'un')], [kg, un]))
+  }
+})
+
+describe('totalItem', () => {
+  it('meio centavo exato sobe, também onde o ponto flutuante erra', () => {
+    assert.equal(totalItem(0.009, 1500), 14)
+    assert.equal(totalItem(6.129, 66_500), 407_579)
+    assert.equal(totalItem(0.3, 6_000), 1_800)
   })
 })

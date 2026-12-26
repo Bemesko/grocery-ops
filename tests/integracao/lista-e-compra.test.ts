@@ -96,6 +96,19 @@ describe('preparar a ida', () => {
     assert.deepEqual(cafe.estimativas, { [a]: 4_000, [b]: 4_400 })
     assert.deepEqual(cafe.porConteudo, [b])
   })
+
+  it('"300 g" de um item por kg estima 0,3 kg, na lista e no mercado (#127)', async () => {
+    const m = await mercado()
+    const antes = await api.post<{ id: number }>('/api/compras', { mercadoId: m })
+    await api.post(`/api/compras/${antes.corpo.id}/itens`, { nome: 'Queijo', categoriaId: 3, precoUnitario: 6_000, quantidade: 1, unidade: 'kg' })
+    await api.post(`/api/compras/${antes.corpo.id}/finalizar`, {})
+    await api.post('/api/lista', { nome: 'Queijo', quantidade: '300 g' })
+    const lista = conforme(contrato.respostaLista, await api.get('/api/lista'))
+    assert.deepEqual(lista.itens[0]!.estimativas, { [m]: 1_800 })
+    await api.post('/api/compras', { mercadoId: m, levarTudo: true })
+    const atual = conforme(contrato.respostaCompraAtual, await api.get('/api/compras/atual'))
+    assert.equal(atual.pendentes[0]!.estimativa, 1_800)
+  })
 })
 
 describe('compra', () => {
