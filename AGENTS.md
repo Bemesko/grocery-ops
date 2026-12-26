@@ -31,6 +31,7 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 # Testes
 
 - `make test` (WSL): pre-commit completo, incluindo kubeconform + kube-linter de `deploy/base`, e os testes das regras
+- `tests/release` compara cada função de `shared/utils` com a da última release. Mudou o resultado de propósito? Declare em `tests/release/mudancas.ts` só a mudança que foi pedida, com a issue; se o teste acusar outra função, conserte o código. Função nova entra em `casos`
 - `make tipos` confere os tipos do app, do servidor e dos testes. Consulta ao banco leva o tipo da linha: sql<Linha[]>`...`. Tipo novo em `shared/types/api.ts` com schema `zod` entra em `tests/tipos/contratos.ts`, que exige que os dois sejam iguais
 - `tests/arquitetura`: as regras deste repo como testes, no `make unit`. Regra nova é um teste ali, com um caso ruim que falha, e não só uma frase num documento. A regra que depende do tipo de um valor vai em `tests/tipos`. Precisa das tags (`git fetch --tags`): compara com a última release
 - `make integracao` e `make e2e-app` (WSL, depois de `make db install build-app`): integração + contrato (API real, Postgres, HA e SEFAZ falsos em `tests/apoio`, schemas `zod` em `shared/contratos`) e Playwright no celular. No CI rodam em PRs e na `main` (job `app`): rode os dois no WSL antes de abrir o PR. Mudou o formato de uma resposta da API? Atualize `shared/contratos/api.ts`

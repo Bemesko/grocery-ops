@@ -2,18 +2,10 @@
 import { describe, it } from 'node:test'
 import { migracoes } from '../../server/db/migracoes.ts'
 import { TABELAS } from '../apoio/ambiente.ts'
+import { daRelease } from '../release/versoes.ts'
 import { chavesDe, conferir, fonte, fontes, nomeDe, percorrer, quebra, type Fonte, type Violacao } from './regras.ts'
 
 type Migracao = { id: string; sql: string }
-
-/** O Makefile (`release-anterior`) deixa aqui o código da última release. */
-async function migracoesPublicadas(): Promise<Migracao[]> {
-  try {
-    return (await import('../../.cache/release/server/db/migracoes.ts' as string)).migracoes
-  } catch (e) {
-    throw new Error('Sem o código da última release em .cache/release: rode `git fetch --tags && make release-anterior`.', { cause: e })
-  }
-}
 
 function migracoesMudadas(publicadas: Migracao[], atuais: Migracao[]): Violacao[] {
   const mudadas = publicadas.flatMap((p, i) => {
@@ -82,7 +74,7 @@ function sqlMontado(fs: Fonte[]): Violacao[] {
 
 describe('banco', () => {
   it('migração publicada não muda, não sai do lugar e não ganha outra antes dela', async () => {
-    const publicadas = await migracoesPublicadas()
+    const publicadas = (await daRelease('server/db/migracoes.ts')).migracoes as Migracao[]
     conferir('migracoes-publicadas', publicadas, migracoesMudadas(publicadas, migracoes))
   })
 
