@@ -6,7 +6,6 @@
   "tap": { "testFiles": ["tests/*.test.ts", "tests/propriedades/*.test.ts"] },
   "coverageAnalysis": "perTest",
   "ignorePatterns": [".cache", ".data", ".nuxt", ".output", "app", "deploy", "public", "tests/e2e-app", "tests/integracao"],
-  "incrementalFile": ".cache/mutacao/incremental.json",
   "tempDirName": ".cache/mutacao/tmp",
   "reporters": ["clear-text", "json", "html"],
   "jsonReporter": { "fileName": ".cache/mutacao/relatorio.json" },

@@ -6,6 +6,7 @@ import { evolucaoSemanas, planoDasSemanas, projetarBudget, type BaseBudget } fro
 import { semanasDoCiclo } from '../shared/utils/datas.ts'
 import {
   diaNoMes,
+  entradaDaExtra,
   idaDa,
   ocorrencias,
   orcamentoDaSemana,
@@ -214,5 +215,29 @@ describe('Lista, Mercado e Gastos com recargas', () => {
     assert.equal(idaDa(semanas[0]!), '2026-11-01')
     const plano = planoDasSemanas(semanas, ocorrencias(mensais[0]!, '2026-11-01', '2026-11-30'), '2026-11-02')
     assert.equal(plano[0]!.entradas.length, 1)
+  })
+})
+
+describe('os limites das recargas', () => {
+  it('conta no próprio dia de `desde` e de `ate`, e não no seguinte', () => {
+    const dias = (p: Partial<RecargaMensal>, semFim = false) => ocorrencias(mensal(1, 10, 1, p), '2026-12-01', '2027-02-28', semFim).map((o) => o.dia)
+    assert.deepEqual(dias({ desde: '2026-12-10', ate: '2027-01-10' }), ['2026-12-10', '2027-01-10'])
+    assert.deepEqual(dias({ desde: '2026-12-11', ate: '2027-01-09' }), [])
+    assert.deepEqual(dias({ ate: '2027-01-09' }, true), ['2026-12-10', '2027-01-10', '2027-02-10'])
+    assert.deepEqual(dias({ ate: '2027-12-31' }), ['2026-12-10', '2027-01-10', '2027-02-10'])
+    assert.deepEqual(ocorrencias(mensal(1, 31, 1), '2027-01-01', '2027-01-30'), [])
+  })
+  it('a próxima: também a que começa bem depois e a que já foi encerrada', () => {
+    assert.equal(proximaRecarga(mensal(1, 5, 1, { desde: '2027-06-01' }), '2026-12-02'), '2027-06-05')
+    assert.equal(proximaRecarga(mensal(1, 5, 1, { ate: '2026-12-03' }), '2026-12-02'), '2026-12-05')
+  })
+  it('a extra entra no dia de São Paulo', () => {
+    const x = { id: 3, nome: 'Retroativo', valor: 500_00, em: new Date('2027-01-24T01:00:00Z') }
+    assert.deepEqual(entradaDaExtra(x), { recarga: null, nome: 'Retroativo', valor: 500_00, dia: '2027-01-23' })
+  })
+  it('a extra caída no último dia da semana ainda é dela', () => {
+    const semanas = semanasDe('2027-01')
+    const plano = planoDasSemanas(semanas, [extra(semanas[1]!.fim, 1)], semanas[1]!.fim)
+    assert.deepEqual(plano.map((s) => s.entradas.length), semanas.map((_, i) => Number(i === 1)))
   })
 })

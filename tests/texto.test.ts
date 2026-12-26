@@ -2,7 +2,22 @@
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
 import { parseNumero } from '../shared/utils/numero.ts'
-import { DINHEIRO_OCULTO, definirOcultarDinheiro, formatarDesde, formatarDinheiro, formatarDigitos, quantidadeDoTexto, totalItem } from '../shared/utils/texto.ts'
+import {
+  DINHEIRO_OCULTO,
+  definirOcultarDinheiro,
+  dinheiroParaCampo,
+  formatarConteudo,
+  formatarDesde,
+  formatarDigitos,
+  formatarDinheiro,
+  formatarPercentual,
+  formatarQuantidade,
+  limparNome,
+  normalizarNome,
+  parseDinheiro,
+  quantidadeDoTexto,
+  totalItem,
+} from '../shared/utils/texto.ts'
 
 describe('formatarDinheiro', () => {
   afterEach(() => definirOcultarDinheiro(() => false))
@@ -95,4 +110,26 @@ describe('parseNumero', () => {
     [4.59, 4.59], [Number.NaN, null], [null, null], [undefined, null],
   ]
   for (const [texto, n] of casos) it(`${JSON.stringify(texto)} (${typeof texto})`, () => assert.equal(parseNumero(texto), n))
+})
+
+describe('nomes e números na tela', () => {
+  const s = (texto: string) => texto.replace(/\s/g, ' ')
+  it('nome: espaços a mais somem e a primeira letra sobe', () => {
+    assert.equal(limparNome('  água   sem\tgás '), 'Água sem gás')
+    assert.equal(normalizarNome('  ÁGUA   Sem\tGás '), 'agua sem gas')
+  })
+  it('dinheiro digitado e no campo; vazio continua vazio', () => {
+    assert.deepEqual([parseDinheiro('4,59'), parseDinheiro(4.59), parseDinheiro('0'), parseDinheiro(''), parseDinheiro(null)], [459, 459, 0, null, null])
+    assert.deepEqual([dinheiroParaCampo(459), dinheiroParaCampo(5), dinheiroParaCampo(0), dinheiroParaCampo(null), dinheiroParaCampo(undefined)], ['4,59', '0,05', '0,00', '', ''])
+    assert.equal(DINHEIRO_OCULTO, 'R$ •••••')
+    assert.equal(quantidadeDoTexto(null, 'un'), null)
+  })
+  it('quantidade, conteúdo e percentual com vírgula e até 3 casas', () => {
+    assert.deepEqual([formatarQuantidade(1.2345, 'kg'), formatarQuantidade(2, 'un'), formatarQuantidade(1500, 'un'), formatarQuantidade(0.1254, 'un')], ['1,235 kg', '2 un', '1.500 un', '0,125 un'])
+    assert.deepEqual([formatarConteudo({ qtd: 2.4, base: 'kg' }), formatarConteudo({ qtd: 1.2346, base: 'l' })], ['2,4 kg', '1,235 L'])
+    assert.deepEqual([formatarPercentual(0.25), formatarPercentual(0.1234, 1), formatarPercentual(0.5, 1), s(formatarPercentual(12.5))], ['25%', '12,3%', '50,0%', '1.250%'])
+  })
+  it('29 dias ainda é "há"; 30 já é a data', () => {
+    assert.deepEqual(['2026-10-22', '2026-10-21'].map((d) => formatarDesde(`${d}T15:00:00Z`, '2026-11-20')), ['há 29 dias', 'desde 21/10'])
+  })
 })
