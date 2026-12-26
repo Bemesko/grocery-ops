@@ -1,3 +1,5 @@
+import { context } from '@opentelemetry/api'
+import { suppressTracing } from '@opentelemetry/core'
 import postgres from 'postgres'
 import { migracoes } from '../db/migracoes'
 
@@ -88,4 +90,33 @@ export async function useDb(): Promise<Sql> {
     throw erroSemBanco()
   }
   return sql
+}
+
+/** Acima disto a sonda já conta como falha; o `timeoutSeconds` do Kubernetes tem de ser maior. */
+const PRONTO_TEMPO_LIMITE_MS = 2000
+
+/**
+ * O que "pronto para receber tráfego" quer dizer no /readyz. Rejeita se o app não estiver pronto.
+ *
+ * TODO(Bernardo): a regra abaixo é a mínima (o banco responde). Decida se fica assim ou se as
+ * migrações também contam (`await useDb()` antes da consulta): veja a descrição do PR.
+ */
+async function verificarProntidao() {
+  // `suppressTracing`: a sonda roda a cada poucos segundos e não deve virar trace.
+  await context.with(suppressTracing(context.active()), async () => {
+    await conectar()`select 1`
+  })
+}
+
+/** Nunca rejeita e nunca demora mais que o tempo limite, mesmo com a conexão pendurada. */
+export async function bancoPronto(): Promise<boolean> {
+  let relogio: NodeJS.Timeout | undefined
+  const limite = new Promise<boolean>((ok) => {
+    relogio = setTimeout(() => ok(false), PRONTO_TEMPO_LIMITE_MS)
+  })
+  try {
+    return await Promise.race([verificarProntidao().then(() => true, () => false), limite])
+  } finally {
+    clearTimeout(relogio)
+  }
 }

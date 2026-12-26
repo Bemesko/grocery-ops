@@ -19,3 +19,19 @@ configMapGenerator:
     literals:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-agent.observability.svc:4318
       - OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=homelab
+# Troca para o catálogo do homelab (Bemesko/homelab#197, docs/runbooks/move-app-to-catalog.md de lá):
+# o banco, o destino do backup e a credencial dele sobrevivem à saída deste overlay. `Prune=false`
+# vale no sync, `Delete=false` quando a Application é apagada, e `IgnoreExtraneous` evita que
+# apareçam como OutOfSync depois.
+patches:
+  - target: {kind: Cluster, name: grocery-ops-db}
+    patch: &preservar |
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false
+          argocd.argoproj.io/compare-options: IgnoreExtraneous
+  - target: {kind: ObjectStore, name: grocery-ops-db-backup}
+    patch: *preservar
+  - target: {kind: Secret, name: grocery-ops-db-s3}
+    patch: *preservar

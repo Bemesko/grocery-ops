@@ -75,13 +75,19 @@ export const TABELAS = [
   'importacao',
 ]
 
-export async function iniciarAmbiente(env: Record<string, string> = {}): Promise<Ambiente> {
+export async function iniciarAmbiente(
+  env: Record<string, string> = {},
+  /** `portaBanco`: por onde o app chega ao banco (uma ponte que o teste derruba); os testes vão direto. */
+  { portaBanco }: { portaBanco?: number } = {},
+): Promise<Ambiente> {
   if (!existsSync(SERVIDOR)) throw new Error('Falta o build do app: rode `make build-app` antes dos testes.')
   const banco = `grocery_teste_${process.pid}_${Date.now().toString(36)}`
   const admin = postgres(URL_ADMIN, { max: 1, onnotice: () => {} })
   await admin.unsafe(`create database ${banco}`)
   const urlBanco = new URL(URL_ADMIN)
   urlBanco.pathname = `/${banco}`
+  const urlBancoApp = new URL(urlBanco)
+  if (portaBanco) urlBancoApp.host = `127.0.0.1:${portaBanco}`
 
   const [ha, sefaz, porta] = await Promise.all([iniciarHaFalso(), iniciarSefazFalsa(), portaLivre()])
   const url = `http://127.0.0.1:${porta}`
@@ -92,7 +98,7 @@ export async function iniciarAmbiente(env: Record<string, string> = {}): Promise
       HOST: '127.0.0.1',
       PORT: String(porta),
       TZ: 'UTC',
-      DATABASE_URL: urlBanco.toString(),
+      DATABASE_URL: urlBancoApp.toString(),
       GROCERY_TESTE: '1',
       NFCE_DESTINO_TESTE: sefaz.url,
       HA_URL: ha.url,
