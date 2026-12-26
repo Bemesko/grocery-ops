@@ -19,7 +19,7 @@ DB_NETWORK := grocery-ops
 DB_URL := postgres://app:app@$(DB_CONTAINER):5432/app
 DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 
-.PHONY: help deps lint validate unit test install dev build run db db-stop build-app integracao e2e-app
+.PHONY: help deps lint validate release-anterior unit test install dev build run db db-stop build-app integracao e2e-app
 
 help: ## Lista os targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -33,9 +33,15 @@ lint: ## Todos os hooks do pre-commit em todos os arquivos
 validate: ## kubeconform + kube-linter em deploy/base
 	./scripts/validate-manifests.sh
 
-unit: ## Testes das regras com node --test (instala as dependências se faltarem: a NFC-e usa node-html-parser)
+# O que já está em produção, para os testes que comparam com ele (ex.: migração publicada não muda).
+release-anterior: ## Extrai o código da última release em .cache/release
+	@git describe --tags --abbrev=0 --match 'v*.*.*' >/dev/null || { echo 'Sem tag de release: rode git fetch --tags' >&2; exit 1; }
+	@mkdir -p .cache/release
+	@git archive "$$(git describe --tags --abbrev=0 --match 'v*.*.*')" shared server/db | tar -x -C .cache/release
+
+unit: release-anterior ## Testes das regras e da arquitetura com node --test (instala as dependências se faltarem)
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
-	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts'
+	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts' 'tests/arquitetura/*.test.ts'
 
 test: lint unit ## Tudo que roda sem cluster (o lint já inclui o validate)
 

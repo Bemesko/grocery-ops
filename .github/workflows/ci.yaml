@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # com as tags: `make unit` compara com a última release
       - name: Ferramentas (versões fixadas)
         run: ./scripts/setup-tools.sh && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v6
@@ -28,7 +30,7 @@ jobs:
           key: lint-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: pre-commit (mesma config do WSL)
         run: pre-commit run --all-files --show-diff-on-failure
-      - name: Testes das regras (make unit, no Node fixado)
+      - name: Testes das regras e da arquitetura (make unit, no Node fixado)
         run: make unit
 
   # Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de
