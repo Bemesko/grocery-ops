@@ -9,6 +9,7 @@ import {
   preverRecompra,
   proximaIda,
   quantidadesComparaveis,
+  urgencia,
 } from '../shared/utils/recompra.ts'
 
 const compras = (...pares: [string, number][]) => pares.map(([dia, quantidade]) => ({ dia, quantidade }))
@@ -137,5 +138,26 @@ describe('apoio', () => {
       ]),
       [2, 1],
     )
+  })
+})
+
+describe('recompra: os limites', () => {
+  it('soma o que foi comprado no mesmo dia', () => {
+    // 1 + 1 un em 1/10 duram 14 dias, como as 2 un de 15/10: 1 un dura 7.
+    const c = compras(['2026-10-01', 1], ['2026-10-01', 1], ['2026-10-15', 2], ['2026-10-29', 1])
+    assert.equal(preverRecompra({ compras: c, antecedencias: [], hoje: '2026-11-05' })!.duracaoDias, 7)
+  })
+  it('antecedência zero conta como amostra; negativa, não', () => {
+    const dias = (antecedencias: number[]) => preverRecompra({ compras: quinzenal, antecedencias, hoje: '2026-11-05' })!.antecedenciaDias
+    assert.deepEqual([dias([0, 4]), dias([-1, 4]), dias([-9, 4, 6])], [2, 0, 5])
+  })
+  it('80% exatos já sugere', () => {
+    const c = compras(['2026-10-01', 1], ['2026-10-11', 1], ['2026-10-21', 1])
+    const p = preverRecompra({ compras: c, antecedencias: [], hoje: '2026-10-22' })!
+    assert.deepEqual(['2026-10-28', '2026-10-29'].map((ida) => precisaSugerir(p, ida)), [false, true])
+  })
+  it('urgência: a parte da duração que já passou', () => {
+    assert.equal(urgencia(preverRecompra({ compras: quinzenal, antecedencias: [], hoje: '2026-11-05' })!), 0.5)
+    assert.deepEqual(quantidadesComparaveis([]), [])
   })
 })

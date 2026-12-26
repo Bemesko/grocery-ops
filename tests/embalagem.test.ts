@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  baseDe,
   detectarReduflacao,
+  embalagemDe,
   formatarEmbalagem,
   lerEmbalagem,
   mesmaBase,
   precoBase,
   precoNaEmbalagem,
+  rotuloBase,
 } from '../shared/utils/embalagem.ts'
 
 describe('lerEmbalagem', () => {
@@ -85,5 +88,46 @@ describe('precoNaEmbalagem', () => {
   it('sem embalagem comparável, mantém o preço', () => {
     assert.equal(precoNaEmbalagem(18_00, null, { qtd: 1, unidade: 'kg' }), 18_00)
     assert.equal(precoNaEmbalagem(18_00, { qtd: 1, unidade: 'l' }, { qtd: 1, unidade: 'kg' }), 18_00)
+  })
+})
+
+describe('unidades escritas', () => {
+  it('por extenso, abreviadas, no plural e com ponto no fim', () => {
+    const casos: Record<string, string[]> = {
+      g: ['g', 'gr', 'grs', 'grama', 'gramas'],
+      kg: ['kg', 'kgs', 'quilo', 'quilos', 'KG'],
+      ml: ['ml', 'mL'],
+      l: ['l', 'lt', 'lts', 'litro', 'litros'],
+      un: ['un', 'und', 'unid', 'unidade', 'unidades', 'u'],
+    }
+    for (const [unidade, escritas] of Object.entries(casos)) {
+      for (const e of escritas) assert.deepEqual(lerEmbalagem(`2 ${e}.`), { qtd: 2, unidade }, e)
+    }
+  })
+  it('texto a mais, vazio ou sem número não é embalagem', () => {
+    for (const texto of ['pacote 800 g', '800 g cada', 'g', '', null, undefined]) assert.equal(lerEmbalagem(texto), null, String(texto))
+    assert.equal(formatarEmbalagem(null), '')
+  })
+  it('g e kg comparam por kg; ml e L, por litro; un, por unidade', () => {
+    assert.deepEqual((['g', 'kg', 'ml', 'l', 'un'] as const).map((u) => rotuloBase(baseDe(u))), ['/kg', '/kg', '/L', '/L', '/un'])
+  })
+  it('colunas do banco: só com quantidade e unidade há embalagem', () => {
+    assert.deepEqual(embalagemDe(800, 'g'), { qtd: 800, unidade: 'g' })
+    assert.deepEqual([embalagemDe(null, null), embalagemDe(800, null), embalagemDe(null, 'g')], [null, null, null])
+  })
+  it('sem uma das embalagens, ou de outra base, o preço não é convertido', () => {
+    const [g800, l1] = [{ qtd: 800, unidade: 'g' as const }, { qtd: 1, unidade: 'l' as const }]
+    assert.deepEqual([precoNaEmbalagem(500, null, g800), precoNaEmbalagem(500, g800, null), precoNaEmbalagem(500, l1, g800)], [500, 500, 500])
+    assert.deepEqual([mesmaBase(null, g800), mesmaBase(g800, null), mesmaBase(null, null)], [false, false, false])
+  })
+  it('reduflação: 1% exato conta; mesmo tamanho, sem embalagem ou sem preço antes, não', () => {
+    const e = (qtd: number) => ({ qtd, unidade: 'g' as const })
+    const r = (antes: number, de: ReturnType<typeof e> | null, depois: number, para: ReturnType<typeof e> | null) =>
+      detectarReduflacao({ preco: antes, embalagem: de }, { preco: depois, embalagem: para })
+    assert.equal(r(1000, e(1000), 505, e(500))?.percentual, 0.01)
+    assert.equal(r(1000, e(1000), 504, e(500)), null)
+    assert.equal(r(1000, e(1000), 2000, e(1000)), null)
+    assert.equal(r(0, e(1000), 500, e(500)), null)
+    assert.deepEqual([r(1000, null, 900, e(500)), r(1000, e(1000), 900, null)], [null, null])
   })
 })

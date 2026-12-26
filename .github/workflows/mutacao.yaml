@@ -1,0 +1,31 @@
+name: mutacao
+
+# Teste de mutação em todas as regras. No PR (ci.yaml) roda só o que mudou; aqui aparece o que
+# escapa disso, como uma regra testada só por meio de outra.
+on:
+  schedule:
+    - cron: "17 7 * * 1" # segunda, 4h17 em SP
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutacao
+
+jobs:
+  completa:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Mutação em todas as regras (make mutacao)
+        run: make mutacao
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutacao
+          path: .cache/mutacao/relatorio.html
+          include-hidden-files: true
+          retention-days: 30

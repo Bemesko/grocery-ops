@@ -1,8 +1,9 @@
 // Regras de budget semanal (docs/produto-v1.md, "Budget"). Rode com `make unit`.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { evolucaoSemanas, projetarBudget, type BaseBudget } from '../shared/utils/budget.ts'
-import { diaPreferidoDa, diasDaIdaAtrasada, semanaDaCompra, semanaEfetiva, semanasDoCiclo } from '../shared/utils/datas.ts'
+import { evolucaoSemanas, planoDoMes, projetarBudget, type BaseBudget } from '../shared/utils/budget.ts'
+import { diaPreferidoDa, diasDaIdaAtrasada, semanaDaCompra, semanaEfetiva, semanasDoCiclo, validarDia } from '../shared/utils/datas.ts'
+import type { RecargaMensal } from '../shared/utils/recargas.ts'
 
 const SEXTA = 4
 const SEGUNDA = 0
@@ -212,5 +213,60 @@ describe('evolucaoSemanas', () => {
     assert.equal(e[0]!.budget, null)
     assert.equal(e[0]!.gasto, 100_00)
     assert.ok(e.every((x) => x.situacao === 'passada'))
+  })
+})
+
+describe('validarDia', () => {
+  it('só uma data que existe, no formato AAAA-MM-DD', () => {
+    assert.deepEqual(['2026-11-06', '2028-02-29'].map(validarDia), ['2026-11-06', '2028-02-29'])
+    for (const ruim of ['2026-02-30', '2027-02-29', '2026-13-01', '2026-11-6', '2026-11-06T10:00', 'x2026-11-06', '', null, 20261106, ['2026-11-06']]) assert.equal(validarDia(ruim), null, String(ruim))
+  })
+})
+
+describe('projetarBudget: os limites', () => {
+  it('gastar exatamente o orçamento, ou o saldo todo, não é passar', () => {
+    const p = projetarBudget(base({ saldo: 200_00, saldoInicioPeriodo: 200_00, proximas: [] }), 200_00)
+    assert.deepEqual([p.excedeu, p.faltaSaldo, p.saldoApos, p.restante, p.semanasDepois], [false, false, 0, 0, 0])
+    const q = projetarBudget(base({ saldo: 200_00, saldoInicioPeriodo: 200_00, proximas: [] }), 200_01)
+    assert.deepEqual([q.excedeu, q.faltaSaldo, q.saldoApos, q.usaReserva], [true, true, -1, 0])
+  })
+  it('a compra que passa do livre usa a reserva, até o saldo inteiro', () => {
+    const usa = (compra: number) => projetarBudget(base({ saldo: 200_00, reservado: 50_00, saldoInicioPeriodo: 150_00, proximas: [] }), compra).usaReserva
+    assert.deepEqual([usa(150_00), usa(150_01), usa(200_00), usa(200_01)], [0, 1, 50_00, 0])
+  })
+})
+
+describe('planoDoMes', () => {
+  const mensal = (parcial: Partial<RecargaMensal> = {}): RecargaMensal => ({ id: 1, nome: 'VR', valor: 800_00, dia: 1, desde: '2026-01-01', ate: null, ...parcial })
+  const extra = (dia: string) => ({ recarga: null, nome: 'Extra', valor: 1, dia })
+  const dias = (p: { entradas: { dia: string }[] }) => p.entradas.map((e) => e.dia)
+
+  it('sem recarga mensal valendo, o plano para no fim do mês', () => {
+    // A última ida de outubro é na sexta 30: a recarga que terminou até ela não conta em novembro.
+    for (const mensais of [[], [mensal({ ate: '2026-10-30' })]]) {
+      const p = planoDoMes('2026-11', SEXTA, { mensais, extras: [extra('2026-11-01'), extra('2026-11-30'), extra('2026-10-31'), extra('2026-12-01')] })
+      assert.deepEqual([p.depois, dias(p)], [[], ['2026-11-01', '2026-11-30']])
+    }
+    assert.deepEqual(planoDoMes('2026-11', SEXTA, { mensais: [], extras: [] }).reservas, [])
+  })
+  it('com uma mensal, vai até 3 meses depois do último mostrado, tudo em ordem de dia', () => {
+    const p = planoDoMes('2026-11', SEXTA, { mensais: [mensal({ ate: '2026-10-31' }), mensal()], extras: [extra('2026-11-15'), extra('2027-02-28')], reservas: [{ mes: '2026-12', valor: 100_00 }] })
+    assert.deepEqual([p.depois[0]!.inicio, p.depois.at(-1)!.fim], ['2026-12-01', '2027-02-28'])
+    assert.deepEqual(dias(p), ['2026-11-01', '2026-11-15', '2026-12-01', '2026-12-01', '2027-01-01', '2027-01-01', '2027-02-01', '2027-02-01', '2027-02-28'])
+    assert.equal(planoDoMes('2026-11', SEXTA, { mensais: [mensal({ ate: '2026-10-31' })], extras: [] }).depois.length > 0, true)
+    assert.equal(planoDoMes('2026-11', SEXTA, { mensais: [mensal()], extras: [] }, '2026-12').depois.at(-1)!.fim, '2027-03-31')
+  })
+  it('a recarga entre a última ida e o fim do mês anterior já conta neste', () => {
+    assert.equal(dias(planoDoMes('2026-11', SEXTA, { mensais: [mensal({ dia: 31 })], extras: [] }))[0], '2026-10-31')
+    assert.equal(dias(planoDoMes('2026-11', SEXTA, { mensais: [mensal({ dia: 30 })], extras: [] }))[0], '2026-11-30')
+  })
+})
+
+describe('evolucaoSemanas: gastar exatamente o orçamento', () => {
+  it('não marca repasse, e a reserva não aparece como recarga', () => {
+    const nov = semanasDoCiclo('2026-11', SEXTA)
+    const reserva = { recarga: null, reserva: true as const, nome: 'Marmitas', valor: -100_00, dia: '2026-11-01' }
+    const e = evolucaoSemanas(nov, new Map([[nov[0]!.segunda, 100_00]]), 300_00, '2026-11-06', { depois: [], mensais: [], entradas: [reserva] })
+    assert.deepEqual(e.map((x) => [x.budget, x.repassado, x.recargas]), Array(4).fill([100_00, undefined, undefined]))
   })
 })

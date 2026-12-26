@@ -1,0 +1,21 @@
+{
+  "server/utils/csv.ts": 89,
+  "server/utils/paginaNfce.ts": 89,
+  "shared/utils/budget.ts": 89,
+  "shared/utils/busca.ts": 91,
+  "shared/utils/casamento.ts": 95,
+  "shared/utils/chaveNfce.ts": 98,
+  "shared/utils/comparacao.ts": 88,
+  "shared/utils/datas.ts": 93,
+  "shared/utils/embalagem.ts": 95,
+  "shared/utils/estimativas.ts": 92,
+  "shared/utils/itemDoTexto.ts": 88,
+  "shared/utils/notaFiscal.ts": 89,
+  "shared/utils/numero.ts": 100,
+  "shared/utils/offline.ts": 93,
+  "shared/utils/periodos.ts": 93,
+  "shared/utils/recargas.ts": 95,
+  "shared/utils/recompra.ts": 95,
+  "shared/utils/reserva.ts": 86,
+  "shared/utils/texto.ts": 96
+}

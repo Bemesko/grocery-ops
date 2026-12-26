@@ -19,7 +19,7 @@ DB_NETWORK := grocery-ops
 DB_URL := postgres://app:app@$(DB_CONTAINER):5432/app
 DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 
-.PHONY: help deps lint validate release-anterior unit tipos test install dev build run db db-stop build-app integracao e2e-app
+.PHONY: help deps lint validate release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app
 
 help: ## Lista os targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -43,11 +43,18 @@ release-anterior: ## Extrai o código da última release em .cache/release/<tag>
 
 unit: release-anterior ## Testes das regras, da arquitetura e da comparação com a release com node --test (instala as dependências se faltarem)
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
-	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts' 'tests/arquitetura/*.test.ts' 'tests/release/*.test.ts'
+	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts' 'tests/arquitetura/*.test.ts' 'tests/release/*.test.ts' 'tests/mutacao/*.test.ts'
 
 tipos: ## Checagem de tipos do app, do servidor e dos testes, e as regras que dependem dela
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
 	$(NODE_RUN) $(NODE_IMAGE) sh -c 'npx nuxt prepare && npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json && npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json && npx tsc -p tests/tsconfig.json && node --test "tests/tipos/*.test.ts"'
+
+# Demora minutos: fora do `make test`. Com BASE=origin/main, só o que o diff alcança (o que o CI faz no PR).
+mutacao: ## Estraga as regras de propósito e confere que algum teste percebe (BASE=origin/main: só o que mudou)
+	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
+	@mkdir -p .cache/mutacao
+	$(if $(BASE),git diff --name-only --merge-base '$(BASE)' > .cache/mutacao/mudados)
+	$(NODE_RUN) $(NODE_IMAGE) node tests/mutacao/rodar.ts $(if $(BASE),.cache/mutacao/mudados)
 
 test: lint unit tipos ## Tudo que roda sem cluster (o lint já inclui o validate)
 
