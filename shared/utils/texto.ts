@@ -1,5 +1,6 @@
 // Usado no front e na API (Nuxt importa shared/utils nos dois lados).
 import { diasEntre, hojeSP } from './datas.ts'
+import { lerUnidade, numeroDaMedida } from './embalagem.ts'
 
 /** Chave de comparação de nomes: minúsculo, sem acento, espaços colapsados. */
 export function normalizarNome(nome: string): string {
@@ -34,12 +35,20 @@ export function parseDinheiro(texto: string | number | null | undefined): number
   return n === null ? null : Math.round(n * 100)
 }
 
-/** Primeiro número de um texto livre de quantidade ("2", "1,5 kg", "3 pacotes"). */
-export function quantidadeDoTexto(texto: string | null | undefined): number | null {
-  const m = texto?.match(/\d+(?:[.,]\d+)?/)
+/**
+ * Quantidade de um texto livre ("2", "1,5 kg", "3 pacotes"), na unidade do item (#127). Em item por
+ * kg, "300 g" é 0,3. Quando a unidade do texto não combina com a do item ("2 kg" num item por
+ * unidade, "2 pacotes" num item por kg), null.
+ */
+export function quantidadeDoTexto(texto: string | null | undefined, unidadeDoItem: 'un' | 'kg'): number | null {
+  const m = /(\d+(?:[.,]\d+)?)\s*(\p{L}*)/u.exec(texto ?? '')
   if (!m) return null
-  const n = parseNumero(m[0])
-  return n && n > 0 ? n : null
+  const unidade = m[2] ? lerUnidade(m[2]) : unidadeDoItem
+  // Palavra que não é medida ("pacotes") conta unidades.
+  const n = numeroDaMedida(m[1]!, unidade ?? 'un')
+  if (!(n > 0)) return null
+  if (unidadeDoItem === 'un') return unidade === null || unidade === 'un' ? n : null
+  return unidade === 'kg' ? n : unidade === 'g' ? n / 1000 : null
 }
 
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -93,7 +102,8 @@ export function formatarPercentual(fracao: number, casas = 0): string {
 
 /** Total de uma linha do carrinho, arredondado ao centavo como no caixa. */
 export function totalItem(quantidade: number, precoUnitarioCentavos: number): number {
-  return Math.round(quantidade * precoUnitarioCentavos)
+  // Em milésimos inteiros (a quantidade tem 3 casas): 0,009 × 1500 dá 13,5 exato, não 13,4999….
+  return Math.round((Math.round(quantidade * 1000) * precoUnitarioCentavos) / 1000)
 }
 
 /**

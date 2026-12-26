@@ -32,9 +32,9 @@ export function referenciasDoItem(precos: Record<string, PrecoReferencia> | unde
   return Object.entries(precos ?? {}).map(([mercadoId, p]) => ({ ...p, mercadoId: Number(mercadoId) }))
 }
 
-/** Quantidade usada nas estimativas: a da lista, senão a última comprada, senão 1. */
-export function quantidadeEstimada(textoLista: string | null, ultima: number | null | undefined): number {
-  return quantidadeDoTexto(textoLista) ?? ultima ?? 1
+/** Quantidade usada nas estimativas: a da lista, na unidade do item; senão a última comprada; senão 1. */
+export function quantidadeEstimada(textoLista: string | null, ultima: number | null | undefined, unidade: 'un' | 'kg'): number {
+  return quantidadeDoTexto(textoLista, unidade) ?? ultima ?? 1
 }
 
 /** A referência deste mercado, senão a mais recente de outro. */

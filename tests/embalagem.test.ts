@@ -35,6 +35,18 @@ describe('formatarEmbalagem', () => {
   })
 })
 
+describe('ponto de milhar', () => {
+  it('a tela mostra sem ponto, e lê com ponto em g, ml e un', () => {
+    assert.equal(formatarEmbalagem({ qtd: 1500, unidade: 'ml' }), '1500 ml')
+    assert.deepEqual(lerEmbalagem('1.500 ml'), { qtd: 1500, unidade: 'ml' })
+    assert.deepEqual(lerEmbalagem('1.000 un'), { qtd: 1000, unidade: 'un' })
+  })
+  it('em kg e L o ponto é decimal', () => {
+    assert.deepEqual(lerEmbalagem('1.500 kg'), { qtd: 1.5, unidade: 'kg' })
+    assert.deepEqual(lerEmbalagem('0.500 L'), { qtd: 0.5, unidade: 'l' })
+  })
+})
+
 describe('precoBase', () => {
   it('frango: 1 kg a R$ 20 e 800 g a R$ 18 → R$ 20/kg e R$ 22,50/kg', () => {
     assert.equal(precoBase(20_00, { qtd: 1, unidade: 'kg' }), 20_00)

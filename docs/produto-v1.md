@@ -195,7 +195,7 @@ A comparação ignora marca. O tamanho da embalagem entra quando é conhecido (v
 
 - **Preço de referência** de um item num mercado: o preço unitário (R$/un ou R$/kg) da compra mais recente desse item nesse mercado.
 - **Embalagens diferentes**: as referências de um item nos vários mercados são levadas para a mesma embalagem pelo preço por kg/L/un, quando os tamanhos são comparáveis (ex.: 800 g × 1 kg). A embalagem base é a habitual do item; sem ela, a da compra mais recente com embalagem. O "Preparar a ida" diz em quantos itens de cada mercado isso aconteceu.
-- **Quantidade estimada**: a da lista; senão a da última compra do item (útil para kg); senão 1.
+- **Quantidade estimada**: a da lista, na unidade do item ("300 g" num item por kg é 0,3); senão a da última compra do item (útil para kg); senão 1. Quando a unidade anotada não combina com a do item ("2 kg" num item por unidade, "2 pacotes" num item por kg), vale a da última compra.
 - **Estimativa no mercado M**: soma dos itens com referência em M, com a cobertura (`11/12`).
 - **Comparação par a par**: o **mais barato** é o mercado de menor índice de preço, a média, nos itens dele que têm referência em pelo menos dois mercados, de (estimativa dele ÷ menor estimativa do item); empate: o de mais itens, depois o nome. Cada outro mercado é comparado com ele só nos itens que os dois têm.
 - **"Faltam ≈" no modo mercado**: referência no mercado atual; sem ela, a do outro mercado; itens sem nenhuma referência ficam fora e são contados.
@@ -206,7 +206,7 @@ Compara o preço unitário com a compra anterior do mesmo item no mesmo mercado:
 
 ### Embalagem e reduflação
 
-- Itens por unidade podem ter o tamanho da embalagem: `800 g`, `1 kg`, `900 ml`, `1,5 L`, `12 un`. É opcional em toda compra.
+- Itens por unidade podem ter o tamanho da embalagem: `800 g`, `1 kg`, `900 ml`, `1,5 L`, `12 un`. É opcional em toda compra. Em g, ml e un, o ponto antes de 3 dígitos é de milhar (`1.500 ml` = 1,5 L); em kg e L, é decimal (`1.500 kg` = 1,5 kg).
 - Na folha do mercado o campo vem preenchido com a embalagem da última compra do item naquele mercado, senão com a habitual. A primeira embalagem registrada vira a habitual do item; ela pode ser mudada no detalhe do item.
 - **Preço por conteúdo**: preço da embalagem ÷ conteúdo em kg, L ou un (g e ml ÷ 1000).
 - **Reduflação**: comparada com a compra anterior (mesmo item, mesma marca/variante quando as duas têm), a embalagem encolheu e o preço por conteúdo subiu 1% ou mais. Selo `📉 1 kg → 800 g · +25%/kg` na folha, no carrinho, no resumo da compra e no histórico do item. Se o preço caiu na mesma proporção do conteúdo, não é reduflação.

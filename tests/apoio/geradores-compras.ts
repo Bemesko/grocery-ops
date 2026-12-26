@@ -11,10 +11,15 @@ import { centavos } from './geradores.ts'
 
 export const dia = fc.integer({ min: 0, max: 1095 }).map((n) => somarDias('2026-01-01', n))
 export const instante = fc.integer({ min: Date.UTC(2026, 0, 1), max: Date.UTC(2028, 11, 31) }).map((ms) => new Date(ms).toISOString())
+/** Objeto comum, como os que vêm do JSON (o fast-check às vezes cria sem protótipo). */
+const registro = <T>(campos: { [K in keyof T]: fc.Arbitrary<T[K]> }) => fc.record<T>(campos, { noNullPrototype: true })
 const talvez = <T>(a: fc.Arbitrary<T>) => fc.option(a, { nil: null })
 
-const PALAVRAS = ['Leite', 'integral', 'Pão', 'de', 'forma', 'Água', 'sem', 'gás', 'Café', 'Tomate', 'Tomates', 'Arroz', 'Maçã', 'Queijo', 'fatiado', 'Coca', 'zero']
-export const nome = fc.array(fc.constantFrom(...PALAVRAS), { minLength: 1, maxLength: 3 }).map((p) => p.join(' '))
+const PRODUTOS = ['Leite', 'Pão', 'Água', 'Café', 'Chá', 'Tomate', 'Tomates', 'Arroz', 'Maçã', 'Queijo', 'Coca']
+const COMPLEMENTOS = ['integral', 'de forma', 'sem gás', 'com gás', 'fatiado', 'zero', 'de coco']
+export const nome = fc
+  .tuple(fc.constantFrom(...PRODUTOS), fc.array(fc.constantFrom(...COMPLEMENTOS), { maxLength: 2 }))
+  .map(([p, c]) => [p, ...c].join(' '))
 /** Nome como a pessoa digita: espaços a mais, maiúsculas, sem acento, uma letra errada. */
 export const nomeDigitado = fc.oneof(
   nome,
@@ -25,16 +30,18 @@ export const nomeDigitado = fc.oneof(
 
 /** Tamanhos vendidos: g e ml inteiros; kg, L e un com até 3 casas. */
 export const embalagem: fc.Arbitrary<Embalagem> = fc.oneof(
-  fc.record({ qtd: fc.oneof(fc.integer({ min: 1, max: 5000 }), fc.constantFrom(500, 800, 900, 1000, 1500)), unidade: fc.constantFrom('g' as const, 'ml' as const) }),
-  fc.record({ qtd: fc.integer({ min: 1, max: 20_000 }).map((n) => n / 1000), unidade: fc.constantFrom('kg' as const, 'l' as const) }),
-  fc.record({ qtd: fc.integer({ min: 1, max: 60 }), unidade: fc.constant('un' as const) }),
+  registro({ qtd: fc.oneof(fc.integer({ min: 1, max: 5000 }), fc.constantFrom(500, 800, 900, 1000, 1500)), unidade: fc.constantFrom('g' as const, 'ml' as const) }),
+  registro({ qtd: fc.integer({ min: 1, max: 20_000 }).map((n) => n / 1000), unidade: fc.constantFrom('kg' as const, 'l' as const) }),
+  registro({ qtd: fc.integer({ min: 1, max: 60 }), unidade: fc.constant('un' as const) }),
 )
 export const unidade = fc.constantFrom('un' as const, 'kg' as const)
+/** Preço: qualquer um, ou múltiplo de R$ 5,00, que com peso de 3 casas cai muito em meio centavo exato. */
+export const preco = fc.oneof(centavos(20_000), fc.integer({ min: 1, max: 40 }).map((n) => n * 500))
 /** Peso com 3 casas ou número inteiro de unidades. */
 export const quantidade = fc.oneof(fc.integer({ min: 1, max: 24 }), fc.integer({ min: 1, max: 15_000 }).map((n) => n / 1000))
 /** O que se escreve no campo de quantidade ou de dinheiro. */
 export const textoDeNumero = fc.oneof(
-  fc.constantFrom('', '2', '1,5 kg', '3 pacotes', 'R$ 10', '1.234,56', '4.59', '4,59', 'um', '0', '-3', '0,001'),
+  fc.constantFrom('', '2', '1,5 kg', '3 pacotes', '300 g', '1.500 g', '2 un', '1 L', 'R$ 10', '1.234,56', '4.59', '4,59', 'um', '0', '-3', '0,001'),
   fc.integer({ min: 0, max: 2_000_000 }).map((c) => (c / 100).toFixed(2).replace('.', ',')),
 )
 export const textoDeEmbalagem = fc.oneof(
@@ -50,7 +57,7 @@ const descricao = fc.oneof(
 /** Linhas de uma nota, na ordem dela. `desconto` desconhecido (null) vem da página simples. */
 export const linhasDaNota: fc.Arbitrary<LinhaNotaLida[]> = fc
   .array(
-    fc.record({
+    registro({
       codigo: talvez(fc.integer({ min: 1, max: 12 }).map(String)),
       descricao,
       quantidade,
@@ -69,22 +76,22 @@ export const linhasDaNota: fc.Arbitrary<LinhaNotaLida[]> = fc
   )
 export const anotados: fc.Arbitrary<ItemAnotado[]> = fc
   .array(
-    fc.record({ nome, variante: talvez(nome), quantidade, precoUnitario: centavos(10_000), embalagem: talvez(embalagem) }),
+    registro({ nome, variante: talvez(nome), quantidade, precoUnitario: centavos(10_000), embalagem: talvez(embalagem) }),
     { maxLength: 6 },
   )
   .map((as) => as.map((a, i) => ({ ...a, id: 100 + i, itemId: i + 1 })))
 
-export const precoReferencia: fc.Arbitrary<PrecoReferencia> = fc.record({
-  preco: centavos(20_000), quantidade, variante: talvez(nome), data: dia, embalagem: talvez(embalagem),
+export const precoReferencia: fc.Arbitrary<PrecoReferencia> = registro({
+  preco, quantidade, variante: talvez(nome), data: dia, embalagem: talvez(embalagem),
 })
 export const MERCADOS = [{ id: 7, nome: 'Atacado' }, { id: 8, nome: 'Bairro' }, { id: 9, nome: 'Feira' }]
 export const mercadoId = fc.constantFrom(...MERCADOS.map((m) => m.id))
-export const precos = fc.dictionary(mercadoId.map(String), precoReferencia, { maxKeys: 3 })
+export const precos = fc.dictionary(mercadoId.map(String), precoReferencia, { maxKeys: 3, noNullPrototype: true })
 
 /** Itens com ids 1, 2, 3… e nomes diferentes, como o banco exige. */
 export const itens: fc.Arbitrary<ItemResumo[]> = fc
   .uniqueArray(
-    fc.record({
+    registro({
       nome, unidade, precos, usos: fc.nat(20), compras: fc.nat(20), categoriaId: fc.integer({ min: 1, max: 3 }),
       aliases: fc.constant<string[]>([]), embalagem: talvez(embalagem), ultimaQuantidade: talvez(quantidade),
     }),
@@ -94,16 +101,16 @@ export const itens: fc.Arbitrary<ItemResumo[]> = fc
 
 export const dadosLinha: fc.Arbitrary<DadosLinha> = fc
   .record({
-    unidade, quantidade, preco: talvez(centavos(20_000)), unidades: talvez(fc.integer({ min: 1, max: 9 })), precoCheio: talvez(centavos(30_000)),
+    unidade, quantidade, preco: talvez(preco), unidades: talvez(fc.integer({ min: 1, max: 9 })), precoCheio: talvez(centavos(30_000)),
     variante: talvez(nome), embalagem: talvez(embalagem), categoriaId: fc.integer({ min: 1, max: 3 }),
   })
-  .map(({ preco, ...d }) => ({ ...d, precoUnitario: preco, precoPendente: preco === null }))
+  .map(({ preco: p, ...d }) => ({ ...d, precoUnitario: p, precoPendente: p === null }))
 
 /** A foto que o servidor manda: itens, parte deles na lista, e uma compra em andamento ou não. */
 export const foto: fc.Arbitrary<Foto> = fc
   .record({
     itens,
-    naLista: fc.array(fc.record({ quantidade: talvez(textoDeNumero), prioritario: fc.boolean(), nestaIda: fc.boolean(), fora: fc.boolean() }), { minLength: 6, maxLength: 6 }),
+    naLista: fc.array(registro({ quantidade: talvez(textoDeNumero), prioritario: fc.boolean(), nestaIda: fc.boolean(), fora: fc.boolean() }), { minLength: 6, maxLength: 6 }),
     emCompra: fc.boolean(),
     mercado: fc.constantFrom(...MERCADOS),
     saldo: fc.nat(200_000),
@@ -135,7 +142,7 @@ const TIPOS: TipoOperacao[] = [
 export const fila = (f: Foto): fc.Arbitrary<Operacao[]> =>
   fc
     .array(
-      fc.record({
+      registro({
         tipo: fc.constantFrom(...TIPOS), qual: fc.nat(20), dados: dadosLinha, texto: textoDeNumero, novo: nome, criar: fc.boolean(), mercado: mercadoId,
         modo: fc.constantFrom('todos', 'nenhum', 'prioritarios'), sim: fc.boolean(), nota: talvez(centavos()),
       }),

@@ -375,7 +375,7 @@ function abrirPendente(p: PendenteMercado) {
     chave: `p${p.listaItemId}`,
     titulo: p.nome,
     unidade: p.unidade,
-    quantidade: quantidadeDoTexto(p.quantidade) ?? ref?.quantidade ?? item?.ultimaQuantidade ?? null,
+    quantidade: quantidadeDoTexto(p.quantidade, p.unidade) ?? ref?.quantidade ?? item?.ultimaQuantidade ?? null,
     referencia: ref,
     inicial: null,
     precisaCategoria: false,

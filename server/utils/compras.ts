@@ -69,7 +69,7 @@ export async function montarCompraAtual(sql: Sql): Promise<RespostaCompraAtual> 
   const pendentes = lista
     .filter((l) => !jaPegos.has(l.listaItemId))
     .map((l) => {
-      const qtd = quantidadeEstimada(l.quantidade, quantidades.get(l.itemId))
+      const qtd = quantidadeEstimada(l.quantidade, quantidades.get(l.itemId), l.unidade)
       return {
         ...l,
         ...estimarNoMercado(refs.get(l.itemId) ?? [], compra.mercadoId, qtd, habituais.get(l.itemId) ?? null),
