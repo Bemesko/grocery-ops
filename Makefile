@@ -33,15 +33,17 @@ lint: ## Todos os hooks do pre-commit em todos os arquivos
 validate: ## kubeconform + kube-linter em deploy/base
 	./scripts/validate-manifests.sh
 
-# O que já está em produção, para os testes que comparam com ele (ex.: migração publicada não muda).
-release-anterior: ## Extrai o código da última release em .cache/release
-	@git describe --tags --abbrev=0 --match 'v*.*.*' >/dev/null || { echo 'Sem tag de release: rode git fetch --tags' >&2; exit 1; }
-	@mkdir -p .cache/release
-	@git archive "$$(git describe --tags --abbrev=0 --match 'v*.*.*')" shared server/db | tar -x -C .cache/release
+# O que já está em produção, para os testes que comparam com ele (tests/release e migração publicada).
+RELEASE_ANTERIOR = $(shell git describe --tags --abbrev=0 --match 'v*.*.*')
+release-anterior: ## Extrai o código da última release em .cache/release/<tag>
+	@test -n "$(RELEASE_ANTERIOR)" || { echo 'Sem tag de release: rode git fetch --tags' >&2; exit 1; }
+	@mkdir -p .cache/release/$(RELEASE_ANTERIOR)
+	@git archive $(RELEASE_ANTERIOR) shared server/db | tar -x -C .cache/release/$(RELEASE_ANTERIOR)
+	@echo $(RELEASE_ANTERIOR) > .cache/release/TAG
 
-unit: release-anterior ## Testes das regras e da arquitetura com node --test (instala as dependências se faltarem)
+unit: release-anterior ## Testes das regras, da arquitetura e da comparação com a release com node --test (instala as dependências se faltarem)
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
-	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts' 'tests/arquitetura/*.test.ts'
+	$(NODE_RUN) $(NODE_IMAGE) node --test 'tests/*.test.ts' 'tests/propriedades/*.test.ts' 'tests/arquitetura/*.test.ts' 'tests/release/*.test.ts'
 
 tipos: ## Checagem de tipos do app, do servidor e dos testes, e as regras que dependem dela
 	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
