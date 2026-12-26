@@ -24,6 +24,7 @@ export type Regras = typeof import('../../shared/utils/budget.ts') &
   typeof import('../../shared/utils/estimativas.ts') &
   typeof import('../../shared/utils/itemDoTexto.ts') &
   typeof import('../../shared/utils/notaFiscal.ts') &
+  typeof import('../../shared/utils/numero.ts') &
   typeof import('../../shared/utils/offline.ts') &
   typeof import('../../shared/utils/periodos.ts') &
   typeof import('../../shared/utils/recargas.ts') &

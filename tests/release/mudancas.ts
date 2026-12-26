@@ -13,8 +13,9 @@ export interface Mudanca {
 }
 
 export const mudancas: Mudanca[] = [
-  { funcao: 'formatarEmbalagem', motivo: '1000 g aparece sem ponto de milhar; antes a folha de preço lia "1.000 g" de volta como 1 g', pedido: 'bug achado pelas propriedades (o dono pediu para corrigir todos)', tag: 'v1.0.0' },
-  { funcao: 'lerEmbalagem', motivo: '"1.500 ml" é 1500 ml, e não 1,5 ml', pedido: 'bug achado pelas propriedades (o dono pediu para corrigir todos)', tag: 'v1.0.0' },
+  { funcao: 'lerEmbalagem', motivo: 'ponto é sempre de milhar: "1.500 ml" é 1500 ml', pedido: 'pedido do dono em 26/12/2026', tag: 'v1.0.0' },
+  { funcao: 'parseNumero', motivo: 'ponto é sempre de milhar; "4.59" é recusado', pedido: 'pedido do dono em 26/12/2026', tag: 'v1.0.0' },
+  { funcao: 'parseDinheiro', motivo: 'ponto é sempre de milhar; "4.59" é recusado', pedido: 'pedido do dono em 26/12/2026', tag: 'v1.0.0' },
   { funcao: 'totalItem', motivo: 'meio centavo exato arredonda para cima; antes o ponto flutuante tirava 1 centavo em alguns pesos', pedido: 'bug achado pelas propriedades (o dono pediu para corrigir todos)', tag: 'v1.0.0' },
   { funcao: 'quantidadeDoTexto', motivo: 'lê a unidade anotada: "300 g" num item por kg é 0,3', pedido: '#127', tag: 'v1.0.0' },
   { funcao: 'quantidadeEstimada', motivo: '"300 g" não vira mais 300 kg na estimativa', pedido: '#127', tag: 'v1.0.0' },

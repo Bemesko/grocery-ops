@@ -206,12 +206,14 @@ Compara o preço unitário com a compra anterior do mesmo item no mesmo mercado:
 
 ### Embalagem e reduflação
 
-- Itens por unidade podem ter o tamanho da embalagem: `800 g`, `1 kg`, `900 ml`, `1,5 L`, `12 un`. É opcional em toda compra. Em g, ml e un, o ponto antes de 3 dígitos é de milhar (`1.500 ml` = 1,5 L); em kg e L, é decimal (`1.500 kg` = 1,5 kg).
+- Itens por unidade podem ter o tamanho da embalagem: `800 g`, `1 kg`, `900 ml`, `1,5 L`, `12 un`. É opcional em toda compra.
 - Na folha do mercado o campo vem preenchido com a embalagem da última compra do item naquele mercado, senão com a habitual. A primeira embalagem registrada vira a habitual do item; ela pode ser mudada no detalhe do item.
 - **Preço por conteúdo**: preço da embalagem ÷ conteúdo em kg, L ou un (g e ml ÷ 1000).
 - **Reduflação**: comparada com a compra anterior (mesmo item, mesma marca/variante quando as duas têm), a embalagem encolheu e o preço por conteúdo subiu 1% ou mais. Selo `📉 1 kg → 800 g · +25%/kg` na folha, no carrinho, no resumo da compra e no histórico do item. Se o preço caiu na mesma proporção do conteúdo, não é reduflação.
 
 ### Valores
+
+Número escrito (telas, CSV e nota) é sempre no formato brasileiro: vírgula decimal e ponto só de milhar (`1.500` = 1500). Ponto fora do lugar de milhar (`4.59`) é recusado, em vez de adivinhar.
 
 Dinheiro em centavos (inteiro) no banco e na API. Quantidade com 3 casas (peso em kg). Total do item = `round(quantidade × preço_unitário)`.
 
@@ -264,7 +266,7 @@ Colunas, uma linha por item comprado:
 | `item` | sim | nome genérico; casado pelo nome normalizado |
 | `categoria` | sim | nome de uma categoria existente |
 | `unidade` | sim | `un` ou `kg` |
-| `quantidade` | sim | número (vírgula ou ponto) |
+| `quantidade` | sim | número com vírgula decimal (`1,5`) |
 | `preco_unitario` | sim | R$ por un ou por kg |
 | `variante` | não | texto |
 | `preco_cheio` | não | R$ |

@@ -1,6 +1,8 @@
 // Tamanho da embalagem (docs/produto-v1.md, "Embalagem e reduflação"): permite comparar
 // preços por kg, litro ou unidade de conteúdo e perceber quando o pacote encolhe.
 
+import { parseNumero } from './numero.ts'
+
 export type UnidadeEmbalagem = 'g' | 'kg' | 'ml' | 'l' | 'un'
 export type BaseEmbalagem = 'kg' | 'l' | 'un'
 
@@ -36,31 +38,20 @@ const SINONIMOS: Record<string, UnidadeEmbalagem> = {
 /** Unidade escrita por extenso ou abreviada ("gramas", "Kg", "lt"). Outra palavra → null. */
 export const lerUnidade = (palavra: string): UnidadeEmbalagem | null => SINONIMOS[palavra.toLowerCase()] ?? null
 
-/**
- * Número de uma medida. O ponto antes de 3 dígitos é de milhar em g, ml e un ("1.500 ml" = 1500):
- * ninguém escreve milésimo de grama. Em kg e L continua decimal ("1.500 kg" = 1,5), como na balança.
- */
-export function numeroDaMedida(texto: string, unidade: UnidadeEmbalagem): number {
-  const milhar = unidade !== 'kg' && unidade !== 'l' && /^[1-9]\d{0,2}\.\d{3}$/.test(texto)
-  return Number(milhar ? texto.replace('.', '') : texto.replace(',', '.'))
-}
-
 /** "800 g", "1kg", "1,5 L", "500ml", "12 un", "12" (= 12 un). Inválido → null. */
 export function lerEmbalagem(texto: string | null | undefined): Embalagem | null {
   if (!texto) return null
-  const m = /^\s*(\d+(?:[.,]\d+)?)\s*([a-zA-Z]*)\.?\s*$/.exec(texto)
+  const m = /^\s*(\d[\d.,]*)\s*([a-zA-Z]*)\.?\s*$/.exec(texto)
   if (!m) return null
   const unidade = m[2] ? lerUnidade(m[2]) : 'un'
   if (!unidade) return null
-  const qtd = numeroDaMedida(m[1]!, unidade)
-  if (!Number.isFinite(qtd) || qtd <= 0) return null
-  return { qtd: Math.round(qtd * 1000) / 1000, unidade }
+  const qtd = Math.round((parseNumero(m[1]!) ?? 0) * 1000) / 1000
+  return qtd > 0 ? { qtd, unidade } : null
 }
 
 export function formatarEmbalagem(e: Embalagem | null | undefined): string {
   if (!e) return ''
-  // Sem ponto de milhar: a folha de preço lê este texto de volta.
-  const n = e.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 3, useGrouping: false })
+  const n = e.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
   return `${n} ${e.unidade === 'l' ? 'L' : e.unidade}`
 }
 

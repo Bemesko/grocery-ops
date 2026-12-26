@@ -36,14 +36,14 @@ describe('formatarEmbalagem', () => {
 })
 
 describe('ponto de milhar', () => {
-  it('a tela mostra sem ponto, e lê com ponto em g, ml e un', () => {
-    assert.equal(formatarEmbalagem({ qtd: 1500, unidade: 'ml' }), '1500 ml')
+  it('a tela mostra com ponto e lê de volta', () => {
+    assert.equal(formatarEmbalagem({ qtd: 1500, unidade: 'ml' }), '1.500 ml')
     assert.deepEqual(lerEmbalagem('1.500 ml'), { qtd: 1500, unidade: 'ml' })
     assert.deepEqual(lerEmbalagem('1.000 un'), { qtd: 1000, unidade: 'un' })
   })
-  it('em kg e L o ponto é decimal', () => {
-    assert.deepEqual(lerEmbalagem('1.500 kg'), { qtd: 1.5, unidade: 'kg' })
-    assert.deepEqual(lerEmbalagem('0.500 L'), { qtd: 0.5, unidade: 'l' })
+  it('em kg e L também; ponto que não é de milhar é recusado', () => {
+    assert.deepEqual(lerEmbalagem('1.500 kg'), { qtd: 1500, unidade: 'kg' })
+    for (const texto of ['1.5 L', '0.500 L', '1.50 kg', '1,2,3 g', '0,0001 g']) assert.equal(lerEmbalagem(texto), null, texto)
   })
 })
 
