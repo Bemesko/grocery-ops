@@ -287,8 +287,8 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 
 ## Decisões técnicas
 
-- **Postgres desacoplado**: o app só conhece `DATABASE_URL`. A base do deploy exige um Secret `grocery-ops-db`; o overlay do cluster usa o componente opcional [postgres-cnpg](../deploy/components/postgres-cnpg/kustomization.yaml), que cria o `Cluster` e aponta para o secret gerado pelo CNPG. O e2e usa um Postgres simples (overlay `ci`), sem operador.
-- **Observabilidade**: OpenTelemetry com traces e métricas por OTLP (SDK em `otel/`, ligado por `OTEL_EXPORTER_OTLP_ENDPOINT`) e logs em JSON no stdout com `trace_id`, lidos pelo coletor do cluster. No homelab o destino é o `otel-agent` (ADR 008 do repo central). O e2e confere que traces e métricas chegam a um coletor.
+- **Postgres desacoplado**: o app só conhece `DATABASE_URL`, que o deploy lê do Secret `grocery-ops-postgres-app`. No cluster quem cria o banco, o backup e esse Secret é a plataforma do homelab; o CI usa um Postgres simples.
+- **Observabilidade**: OpenTelemetry com traces e métricas por OTLP (SDK em `otel/`, ligado por `OTEL_EXPORTER_OTLP_ENDPOINT`) e logs em JSON no stdout com `trace_id`, lidos pelo coletor do cluster. No homelab o destino é o `otel-agent` (ADR 008 do Bemesko/homelab). O CI confere que traces e métricas chegam a um coletor.
 - **Migrações**: SQL versionado em [server/db/migracoes.ts](../server/db/migracoes.ts), aplicado na subida com advisory lock. O driver é o `postgres` (porsager), sem ORM.
 - **Desenvolvimento local**: `make db` sobe um Postgres em container; `make dev` e `make run` apontam para ele.
 - **Busca de nomes parecidos**: roda no cliente sobre a lista completa de itens ([shared/utils/busca.ts](../shared/utils/busca.ts)), sem extensão no Postgres.

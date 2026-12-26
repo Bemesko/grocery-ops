@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: grocery-ops
+  annotations:
+    # O Reloader do cluster reinicia o app quando o token do Home Assistant muda.
+    secret.reloader.stakater.com/reload: grocery-ops-alexa
 spec:
   replicas: 1
   selector:
@@ -18,39 +21,37 @@ spec:
           type: RuntimeDefault
       containers:
         - name: app
-          # Resolvido por `images:` na kustomization (digest gravado pelo release).
+          # Placeholder: a plataforma põe a tag e o digest da release.
           image: app-image
           ports:
             - name: http
               containerPort: 8080
           env:
-            # Contrato com o overlay (veja kustomization.yaml). Opcional na base: sem banco, o
-            # app sobe (/healthz ok) e a API responde 503. Assim a base sozinha fica Healthy,
-            # como o e2e do repo central exige (ele sincroniza deploy/base quando não há
-            # Tailscale). Os componentes de banco tornam o secret obrigatório.
+            # Criado pelo banco da plataforma. Obrigatório: o pod espera a credencial existir.
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: grocery-ops-db
-                  key: DATABASE_URL
-                  optional: true
+                  name: grocery-ops-postgres-app
+                  key: uri
             - name: OTEL_SERVICE_NAME
               value: grocery-ops
-          # Destino e ajustes da telemetria (OTEL_*), definidos pelo overlay. Sem o
-          # ConfigMap, o app sobe com a telemetria desligada.
           envFrom:
+            # Destino e ajustes da telemetria (OTEL_*), da plataforma. Sem ele, ela fica desligada.
             - configMapRef:
                 name: grocery-ops-otel
                 optional: true
             # Lista de compras da Alexa via Home Assistant (HA_URL, HA_TOKEN, HA_TODO_ENTITY).
-            # Opcional: sem ele a sincronização fica desligada.
+            # Fica no homelab (`secrets: [alexa]` no catálogo). Sem ele a sincronização fica desligada.
             - secretRef:
                 name: grocery-ops-alexa
                 optional: true
+          # /readyz dá 503 sem o banco ou com migração pendente: o pod sai do Service, sem reiniciar.
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /readyz
               port: http
+            # Maior que o tempo limite do app (PRONTO_TEMPO_LIMITE_MS, 2 s), para a resposta ser dele.
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /healthz
@@ -68,7 +69,7 @@ spec:
             capabilities:
               drop: [ALL]
           volumeMounts:
-            # pid e arquivos temporários do nginx (raiz somente leitura)
+            # Arquivos temporários (a raiz é somente leitura)
             - name: tmp
               mountPath: /tmp
       volumes:

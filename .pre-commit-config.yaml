@@ -51,12 +51,11 @@ repos:
         entry: "kubeconfigs vivem em ~/.kube/, fora do repo"
         files: (^|/)(kubeconfig[^/]*|[^/]*\.kubeconfig)$
 
-      - id: sops-encrypted
-        name: arquivos *.sops.yaml estão criptografados
-        language: script
-        entry: scripts/check-sops-encrypted.sh
-        # exclui o arquivo de configuração `.sops.yaml`
-        files: (^|/)[^/.][^/]*\.sops\.yaml$
+      - id: sem-segredos
+        name: segredos do app ficam no homelab, criptografados
+        language: fail
+        entry: "veja o README (Lista da Alexa): kubernetes/workloads/apps/grocery-ops no Bemesko/homelab"
+        files: \.sops\.yaml$
 
       - id: validate-manifests
         name: kubeconform + kube-linter em deploy/

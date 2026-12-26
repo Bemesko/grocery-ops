@@ -11,7 +11,7 @@ NODE_IMAGE := node:26.13.0-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
 NODE_RUN := docker run --rm -v $(CURDIR):/app -w /app -e npm_config_cache=/tmp/.npm -e npm_config_update_notifier=false
 
-# Postgres local (mesma major do CNPG em deploy/base/database.yaml), dados em .data/postgres.
+# Postgres local (a mesma major do banco da plataforma do homelab), dados em .data/postgres.
 POSTGRES_IMAGE := postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
 DB_CONTAINER := grocery-ops-db
 # App e banco na mesma rede Docker, conexão pelo nome do container (não depende de host.docker.internal).
@@ -30,7 +30,7 @@ deps: ## Instala as ferramentas (versões e sha256 fixados) em ~/.local/bin
 lint: ## Todos os hooks do pre-commit em todos os arquivos
 	pre-commit run --all-files
 
-validate: ## kubeconform + kube-linter em deploy/ (base e overlays)
+validate: ## kubeconform + kube-linter em deploy/base
 	./scripts/validate-manifests.sh
 
 unit: ## Testes das regras com node --test (instala as dependências se faltarem: a NFC-e usa node-html-parser)

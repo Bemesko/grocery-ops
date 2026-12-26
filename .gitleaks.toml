@@ -1,4 +1,4 @@
-title = "repotpl-k8s-app"
+title = "grocery-ops"
 
 [extend]
 useDefault = true

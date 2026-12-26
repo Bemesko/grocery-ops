@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Atualizações do app (Bemesko/homelab, docs/adr/021): o preset compartilhado, agrupado por stack. Sem automerge aqui.",
+  "extends": ["github>Bemesko/homelab//renovate/default"],
+  "packageRules": [
+    {
+      "description": "O Nuxt anda junto",
+      "groupName": "nuxt",
+      "matchPackageNames": ["nuxt", "/^@nuxt\\//", "vue", "/^@vite-pwa\\//"]
+    },
+    {
+      "description": "O OpenTelemetry anda junto: @opentelemetry/api tem de ter a mesma versão na raiz e em otel/",
+      "groupName": "opentelemetry",
+      "matchPackageNames": ["/^@opentelemetry\\//", "import-in-the-middle"]
+    },
+    {
+      "description": "A imagem do Playwright (Makefile) e o @playwright/test têm de ter a mesma versão",
+      "groupName": "playwright",
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"]
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Imagens por digest no Makefile",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["(?<depName>[a-z0-9./-]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
