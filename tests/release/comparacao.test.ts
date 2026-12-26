@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import { before, describe, it } from 'node:test'
 import { isDeepStrictEqual } from 'node:util'
 import * as fc from 'fast-check'
-import type { ItemResumo } from '../../shared/types/api.ts'
 import * as g from '../apoio/geradores-compras.ts'
 import { centavos, cenario, diaPreferido, mes, montar } from '../apoio/geradores.ts'
 import { mudancas, type Mudanca } from './mudancas.ts'
@@ -30,9 +29,6 @@ const plano = cenario.map((c) => ({ saldo: c.saldo, ...montar(c) }))
 const chave = fc.array(fc.integer({ min: 0, max: 9 }), { minLength: 44, maxLength: 44 }).map((d) => d.join(''))
 const nota = fc.record({ linhas: g.linhasDaNota, anotados: g.anotados, desconto: fc.nat(5_000), cheio: fc.option(centavos(20_000), { nil: null }) })
 const refs = fc.record({ precos: g.precos, mercado: g.mercadoId, qtd: g.quantidade, preco: centavos(20_000), emb: fc.option(g.embalagem, { nil: null }), variante: fc.option(g.nome, { nil: null }) })
-/** Os preços por unidade no formato de agora e, junto, no da v1.0.0 (um preço por mercado, sem dizer a unidade). */
-const porMercado = (precos: ItemResumo['precos']) =>
-  Object.fromEntries(Object.entries(precos).flatMap(([m, { un }]) => (un ? [[m, { ...un, un }]] : [])))
 const historico = fc.record({
   compras: fc.array(fc.record({ dia: g.dia, quantidade: g.quantidade }), { maxLength: 8 }),
   antecedencias: fc.array(fc.integer({ min: -2, max: 20 }), { maxLength: 4 }),
@@ -130,14 +126,14 @@ const casos: Record<string, Caso> = {
   detectarReduflacao: caso(fc.tuple(comPreco, comPreco), (r, [a, b]) => r.detectarReduflacao(a, b)),
   embalagemDe: caso(fc.option(g.embalagem), (r, e) => r.embalagemDe(e?.qtd, e?.unidade)),
   precoNaEmbalagem: caso(fc.tuple(comPreco, fc.option(g.embalagem)), (r, [a, b]) => r.precoNaEmbalagem(a.preco, a.embalagem, b)),
-  referenciasDoItem: caso(refs, (r, x) => r.referenciasDoItem(porMercado(x.precos), 'un')),
+  referenciasDoItem: caso(refs, (r, x) => r.referenciasDoItem(x.precos, 'un')),
   naUnidade: caso(refs, (r, x) => r.naUnidade(r.referenciasDoItem(x.precos, 'kg'), 'un')),
   quantidadeEstimada: caso(fc.tuple(fc.option(g.textoDeNumero), fc.option(g.quantidade), g.unidade), (r, [t, ultima, u]) => r.quantidadeEstimada(t, ultima, u)),
-  referenciaPara: caso(refs, (r, x) => r.referenciaPara(r.referenciasDoItem(porMercado(x.precos), 'un'), x.mercado)?.mercadoId),
-  estimarPorMercado: caso(refs, (r, x) => r.estimarPorMercado(r.referenciasDoItem(porMercado(x.precos), 'un'), x.qtd, x.emb)),
-  estimarNoMercado: caso(refs, (r, x) => r.estimarNoMercado(r.referenciasDoItem(porMercado(x.precos), 'un'), x.mercado, x.qtd, x.emb)),
-  variacaoDePreco: caso(refs, (r, x) => r.variacaoDePreco(r.referenciasDoItem(porMercado(x.precos), 'un'), NOMES_DOS_MERCADOS, x.mercado, x.preco, x.emb, x.variante)),
-  compararMercados: caso(g.itens, (r, is) => r.compararMercados(is.map((i) => r.estimarPorMercado(r.referenciasDoItem(porMercado(i.precos), 'un'), 1, i.embalagem)), g.MERCADOS)),
+  referenciaPara: caso(refs, (r, x) => r.referenciaPara(r.referenciasDoItem(x.precos, 'un'), x.mercado)?.mercadoId),
+  estimarPorMercado: caso(refs, (r, x) => r.estimarPorMercado(r.referenciasDoItem(x.precos, 'un'), x.qtd, x.emb)),
+  estimarNoMercado: caso(refs, (r, x) => r.estimarNoMercado(r.referenciasDoItem(x.precos, 'un'), x.mercado, x.qtd, x.emb)),
+  variacaoDePreco: caso(refs, (r, x) => r.variacaoDePreco(r.referenciasDoItem(x.precos, 'un'), NOMES_DOS_MERCADOS, x.mercado, x.preco, x.emb, x.variante)),
+  compararMercados: caso(g.itens, (r, is) => r.compararMercados(is.map((i) => r.estimarPorMercado(r.referenciasDoItem(i.precos, 'un'), 1, i.embalagem)), g.MERCADOS)),
 
   // nota fiscal
   digitoChave: caso(chave, (r, c) => r.digitoChave(c.slice(0, 43))),
