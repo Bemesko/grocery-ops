@@ -1,6 +1,6 @@
 export default defineEventHandler(async (event) => {
-  const corpo = await readBody(event)
-  const nome = limparNome(texto(corpo?.nome, 'nome', { obrigatorio: true, max: 60 })!)
+  const corpo = await lerCorpo(event)
+  const nome = limparNome(texto(corpo.nome, 'nome', { obrigatorio: true, max: 60 })!)
   const sql = await useDb()
   const [criado] = await sql`
     insert into mercado (nome) values (${nome})

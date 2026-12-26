@@ -47,4 +47,20 @@ describe('importações', () => {
       { linha: 3, mensagem: 'quantidade inválida (ex.: 1,5)' },
     ])
   })
+
+  it('outro nome conhecido não cria item, na prévia nem na gravação (#136)', async () => {
+    const { corpo: arroz } = await api.post<{ itemId: number }>('/api/lista', { nome: 'Arroz', categoriaId: 6 })
+    await api.post(`/api/itens/${arroz.itemId}/aliases`, { alias: 'Arroz branco' })
+    const conteudo = [CABECALHO, '2026-10-05,Atacado,ARROZ  BRANCO,Mercearia,un,1,"24,90",', '2026-10-05,Atacado,Feijão,Mercearia,un,1,"8,90",'].join('\n')
+    const previa = await api.post('/api/importacao', { conteudo })
+    assert.deepEqual(previa.corpo.itensNovos, ['Feijão'])
+    await api.post('/api/importacao', { conteudo, confirmar: true })
+    const { corpo: itens } = await api.get<{ nome: string; compras: number }[]>('/api/itens')
+    assert.deepEqual(itens.map((i) => [i.nome, i.compras]), [['Arroz', 1], ['Feijão', 1]])
+  })
+
+  it('data no futuro é apontada na prévia', async () => {
+    const conteudo = [CABECALHO, '2999-01-01,Atacado,Arroz,Mercearia,un,1,"24,90",'].join('\n')
+    assert.deepEqual((await api.post('/api/importacao', { conteudo })).corpo.erros, [{ linha: 2, mensagem: 'data no futuro' }])
+  })
 })

@@ -301,10 +301,12 @@ function nomePeriodo(p: string) {
   return nomeMes(p)
 }
 
-/** "3 un · 2,4 kg": a quantidade e, quando dá para somar, o conteúdo total. */
+/** "3 un · 2,4 kg": a quantidade e o conteúdo total. Comprado das duas formas, as duas quantidades (#134). */
 function quantidadeTexto(i: GastoItem) {
-  const q = formatarQuantidade(i.quantidade, i.unidade)
-  return i.conteudo ? `${q} · ${formatarConteudo(i.conteudo)}` : q
+  const { un, kg } = i.quantidades
+  const partes = [un && formatarQuantidade(un, 'un'), kg && formatarQuantidade(kg, 'kg')].filter(Boolean)
+  if (i.conteudo && partes.length === 1) partes.push(formatarConteudo(i.conteudo))
+  return partes.join(' · ')
 }
 function diaMes(dia: string) {
   return `${dia.slice(8, 10)}/${dia.slice(5, 7)}`

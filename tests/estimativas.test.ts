@@ -3,11 +3,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { compararMercados } from '../shared/utils/comparacao.ts'
 import {
-  estimarNoMercado, estimarPorMercado, quantidadeEstimada, referenciaPara, referenciasDoItem, variacaoDePreco, type ReferenciaMercado,
+  estimarNoMercado, estimarPorMercado, naUnidade, quantidadeEstimada, referenciaPara, referenciasDoItem, variacaoDePreco, type ReferenciaMercado,
 } from '../shared/utils/estimativas.ts'
 
 const ref = (mercadoId: number, preco: number, data: string, extra: Partial<ReferenciaMercado> = {}): ReferenciaMercado => ({
-  mercadoId, preco, data, quantidade: 1, variante: null, embalagem: null, ...extra,
+  mercadoId, unidade: 'un', preco, data, quantidade: 1, variante: null, embalagem: null, ...extra,
 })
 const g = (qtd: number) => ({ qtd, unidade: 'g' as const })
 const NOMES = new Map([[7, 'Atacado'], [8, 'Bairro']])
@@ -25,9 +25,16 @@ describe('preço de referência', () => {
     assert.equal(referenciaPara([ref(7, 500, '2026-12-10', as('10:00')), ref(8, 600, '2026-12-10', as('18:00'))], 1)?.preco, 600)
   })
   it('o mercado vem da chave', () => {
-    const { mercadoId, ...p } = ref(8, 600, '2026-12-10')
-    assert.deepEqual(referenciasDoItem({ [mercadoId]: p }), [{ ...p, mercadoId: 8 }])
-    assert.deepEqual(referenciasDoItem(undefined), [])
+    const { mercadoId, unidade: _u, ...p } = ref(8, 600, '2026-12-10')
+    assert.deepEqual(referenciasDoItem({ [mercadoId]: { un: p } }, 'un'), [{ ...p, unidade: 'un', mercadoId: 8 }])
+    assert.deepEqual(referenciasDoItem(undefined, 'un'), [])
+  })
+  it('#134: o preço da unidade e o do kg não se misturam', () => {
+    const { mercadoId: _m, unidade: _u, ...p } = ref(7, 500, '2026-12-10')
+    const manga = { 7: { un: p, kg: { ...p, preco: 1200 } }, 8: { un: p } }
+    assert.deepEqual(referenciasDoItem(manga, 'kg').map((r) => [r.mercadoId, r.preco]), [[7, 1200]])
+    const refs = [ref(7, 500, '2026-12-10'), ref(7, 1200, '2026-12-11', { unidade: 'kg' })]
+    assert.deepEqual([naUnidade(refs, 'un'), naUnidade(refs, 'kg'), naUnidade(undefined, 'un')], [[refs[0]], [refs[1]], []])
   })
 })
 

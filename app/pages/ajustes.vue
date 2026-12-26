@@ -319,7 +319,7 @@
 </template>
 
 <script setup lang="ts">
-import type { Categoria, Configuracao, EstadoAlexa, Marmitas, Mercado, Recargas, Saldo } from '../../shared/types/api'
+import type { Categoria, Configuracao, EstadoAlexa, Importacao, Marmitas, Mercado, Recargas, Saldo, Versao } from '../../shared/types/api'
 
 interface Previa {
   totalLinhas: number
@@ -327,13 +327,6 @@ interface Previa {
   compras: { chave: string; data: string; mercado: string; itens: number; total: number; totalNota: number | null }[]
   itensNovos: string[]
   mercadosNovos: string[]
-}
-interface Importacao {
-  id: number
-  arquivo: string
-  criadaEm: string
-  compras: number
-  total: number
 }
 
 const saldo = ref<Saldo | null>(null)
@@ -426,7 +419,7 @@ onMounted(() => {
   })
   recarregarCategorias().catch(() => {})
   recarregarItens().catch(() => {})
-  $fetch<{ version: string }>('/api/version').then((v) => (versao.value = v.version)).catch(() => {})
+  $fetch<Versao>('/api/version').then((v) => (versao.value = v.version)).catch(() => {})
 })
 
 function diaCurto(dia: string) {

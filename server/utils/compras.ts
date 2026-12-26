@@ -63,16 +63,16 @@ export async function montarCompraAtual(sql: Sql): Promise<RespostaCompraAtual> 
     where li.status = 'aberto'
     order by li.prioritario desc, i.nome
   `
-  const refs = referenciasPorItem(await referencias(sql))
+  const refs = await referencias(sql)
   const quantidades = await ultimasQuantidades(sql)
   const habituais = await embalagensHabituais(sql)
   const pendentes = lista
     .filter((l) => !jaPegos.has(l.listaItemId))
     .map((l) => {
-      const qtd = quantidadeEstimada(l.quantidade, quantidades.get(l.itemId), l.unidade)
+      const qtd = quantidadeEstimada(l.quantidade, quantidades.get(l.itemId)?.[l.unidade], l.unidade)
       return {
         ...l,
-        ...estimarNoMercado(refs.get(l.itemId) ?? [], compra.mercadoId, qtd, habituais.get(l.itemId) ?? null),
+        ...estimarNoMercado(naUnidade(refs.get(l.itemId), l.unidade), compra.mercadoId, qtd, habituais.get(l.itemId) ?? null),
       }
     })
   const { finalizadaEm: _f, ...semData } = compra
@@ -136,15 +136,32 @@ export async function finalizarCompra(
   if (!encerrada) await tx`update lista_item set nesta_ida = false where status = 'aberto'`
 }
 
-/** Desiste da compra em andamento. A lista não muda. */
+/**
+ * Desiste da compra em andamento. A lista não muda. Os itens e a nota dela saem do banco: presos numa
+ * compra que não aparece em lugar nenhum, impediriam de registrar a nota e de apagar o item (#131).
+ */
 export async function cancelarCompra(tx: Sql, id: number, { em = new Date(), encerrada = false } = {}) {
   await buscarCompra(tx, id)
   const [mudou] = await tx`
-    update compra set status = 'cancelada', finalizada_em = ${em}
+    update compra set status = 'cancelada', finalizada_em = ${em}, chave_nfce = null, nfce_url = null,
+      nfce_emitente = null, nfce_emitida_em = null, desconto_nota_centavos = null, nfce_conferida_em = null,
+      total_nota_centavos = null
     where id = ${id} and status = ${encerrada ? 'finalizada' : 'em_andamento'}
     returning id
   `
   if (!mudou) erro(409, 'A compra não está em andamento')
+  await tx`delete from nfce_item where compra_id = ${id}`
+  await tx`delete from compra_item where compra_id = ${id}`
+}
+
+/**
+ * Quando a compra de um dia terminou, para o saldo do VR: hoje é agora; um dia passado fica com o meio-dia
+ * dele (como na importação), e um ajuste de saldo mais novo já a descontou.
+ */
+export function fimDaCompraEm(data: string): Date {
+  const hoje = hojeSP()
+  if (data > hoje) erro(400, 'a data da compra não pode ser no futuro')
+  return data === hoje ? new Date() : meioDiaSP(data)
 }
 
 /** Métricas e log de uma compra que acabou de ser finalizada. */

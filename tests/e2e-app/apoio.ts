@@ -4,6 +4,7 @@ import { test as base } from '@playwright/test'
 import postgres from 'postgres'
 import { hojeSP, somarDias } from '../../shared/utils/datas.ts'
 import { TABELAS } from '../apoio/ambiente.ts'
+import { conferirInvariantes, conferirTelas } from '../apoio/invariantes.ts'
 
 export const URL_APP = process.env.E2E_APP_URL ?? ''
 const sql = postgres(process.env.E2E_BANCO_URL ?? '', { max: 1, onnotice: () => {} })
@@ -50,12 +51,14 @@ export async function itemRecorrente(nome: string, intervalo = 14, ultimaHa = in
 
 export const CATEGORIA = { hortifruti: 1, padaria: 2, laticinios: 3, mercearia: 6, bebidas: 11, outros: 12 }
 
-/** Cada cenário começa com o banco limpo e o app aberto no endereço do ambiente. */
+/** Cada cenário começa com o banco limpo, e termina com as leis do banco conferidas. */
 export const test = base.extend({
   baseURL: async ({}, usar) => usar(URL_APP),
   page: async ({ page }, usar) => {
     await limparBanco()
     await usar(page)
+    await conferirInvariantes(sql)
+    await conferirTelas(URL_APP, sql)
   },
 })
 

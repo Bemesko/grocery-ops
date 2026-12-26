@@ -13,6 +13,12 @@ interface Tipos {
   embalagem: Embalagem
   baseBudget: BaseBudget
   mercado: Pick<api.Mercado, 'id' | 'nome'>
+  categoria: api.Categoria
+  configuracao: api.Configuracao
+  versao: api.Versao
+  importacao: api.Importacao
+  compraNoHistorico: api.CompraNoHistorico
+  itemDetalhe: api.ItemDetalhe
   listaItem: api.ListaItem
   respostaLista: api.RespostaLista
   compraItem: api.CompraItem

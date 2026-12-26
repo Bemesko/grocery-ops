@@ -3,11 +3,11 @@
 // passado, é o início dele em SP: assim dá para registrar a recarga do dia 1 de um mês
 // antigo, e as compras daquele dia (importadas ao meio-dia) saem desse saldo.
 export default defineEventHandler(async (event) => {
-  const corpo = await readBody(event)
-  const saldo = inteiro(corpo?.saldo, 'saldo', { obrigatorio: true, min: 0 })!
+  const corpo = await lerCorpo(event)
+  const saldo = inteiro(corpo.saldo, 'saldo', { obrigatorio: true, min: 0 })!
   const hoje = hojeSP()
   let em = new Date()
-  if (corpo?.dia !== undefined && corpo?.dia !== null && corpo?.dia !== '') {
+  if (corpo.dia !== undefined && corpo.dia !== null && corpo.dia !== '') {
     const dia = validarDia(corpo.dia) ?? erro(400, 'dia inválido')
     if (dia > hoje) erro(400, 'o dia do ajuste não pode ser no futuro')
     if (dia < hoje) em = inicioDoDiaSP(dia)

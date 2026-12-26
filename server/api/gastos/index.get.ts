@@ -1,4 +1,4 @@
-import type { GastoItem, Gastos } from '../../../shared/types/api'
+import type { GastoItem, Gastos, Unidade } from '../../../shared/types/api'
 import { baseDe, conteudoBase, embalagemDe, type BaseEmbalagem } from '../../../shared/utils/embalagem'
 import { limitesDoPeriodo, mesesDoPeriodo, somarMeses, tipoDoPeriodo } from '../../../shared/utils/periodos'
 
@@ -62,15 +62,16 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
       nome: l.nome as string,
       categoriaId: l.categoriaId as number,
       total: 0,
-      quantidade: 0,
-      unidade: l.unidade as GastoItem['unidade'],
+      quantidades: {},
       conteudo: null,
     }
     item.total += valor
-    item.quantidade = Math.round((item.quantidade + (l.quantidade as number)) * 1000) / 1000
+    // #134: unidades e kg não se somam.
+    const un = l.unidade as Unidade
+    item.quantidades[un] = Math.round(((item.quantidades[un] ?? 0) + (l.quantidade as number)) * 1000) / 1000
     // #71: conteúdo total (kg ou L) das linhas em unidades que têm embalagem. Uma linha sem
     // embalagem, ou de outra natureza (kg × L), tira o item da soma: não dá para somar.
-    if (l.unidade === 'un' && !item.semConteudo) {
+    if (un === 'un' && !item.semConteudo) {
       const emb = embalagemDe(l.embQtd, l.embUnidade)
       const base: BaseEmbalagem | null = emb ? baseDe(emb.unidade) : null
       if (!emb || !base || base === 'un' || (item.conteudo && item.conteudo.base !== base)) {

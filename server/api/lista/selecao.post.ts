@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const { modo } = (await readBody(event)) ?? {}
+  const { modo } = await lerCorpo(event)
   await selecionarNaLista(await useDb(), modo)
   return { ok: true }
 })

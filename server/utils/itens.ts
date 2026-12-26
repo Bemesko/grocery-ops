@@ -95,10 +95,12 @@ export async function montarItens(sql: Sql): Promise<ItemResumo[]> {
   const refs = await referencias(sql)
   const quantidades = await ultimasQuantidades(sql)
   const precos = new Map<number, ItemResumo['precos']>()
-  for (const r of refs.values()) {
-    const mapa = precos.get(r.itemId) ?? {}
-    mapa[r.mercadoId] = { preco: r.preco, quantidade: r.quantidade, variante: r.variante, data: r.data, embalagem: r.embalagem }
-    precos.set(r.itemId, mapa)
+  for (const [itemId, doItem] of refs) {
+    const mapa: ItemResumo['precos'] = {}
+    for (const { mercadoId, unidade: un, preco, quantidade, variante, data, embalagem } of doItem) {
+      mapa[mercadoId] = { ...mapa[mercadoId], [un]: { preco, quantidade, variante, data, embalagem } }
+    }
+    precos.set(itemId, mapa)
   }
   return itens.map((i) => ({
     id: i.id as number,

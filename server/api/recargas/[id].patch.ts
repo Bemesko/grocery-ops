@@ -3,10 +3,10 @@ import type { RecargaMensal } from '../../../shared/utils/recargas'
 // Mudar o valor ou o dia encerra a linha e abre outra, para o que já caiu não mudar.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
-  const corpo = await readBody(event)
-  const novoNome = texto(corpo?.nome, 'nome', { max: 40 })
-  const novoValor = valorRecarga(corpo?.valor)
-  const novoDia = diaRecarga(corpo?.dia)
+  const corpo = await lerCorpo(event)
+  const novoNome = texto(corpo.nome, 'nome', { max: 40 })
+  const novoValor = valorRecarga(corpo.valor)
+  const novoDia = diaRecarga(corpo.dia)
   const sql = await useDb()
   const hoje = hojeSP()
   await sql.begin(async (tx) => {

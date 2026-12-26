@@ -105,42 +105,11 @@
 </template>
 
 <script setup lang="ts">
-import type { ItemResumo, Unidade } from '../../../shared/types/api'
-import type { Embalagem, Reduflacao } from '../../../shared/utils/embalagem'
-
-interface CompraDoItem {
-  compraId: number
-  mercadoId: number
-  data: string
-  mercado: string
-  quantidade: number
-  unidade: Unidade
-  precoUnitario: number
-  variante: string | null
-  embalagem: Embalagem | null
-  precoBase: number | null
-  reduflacao: Reduflacao | null
-  total: number
-}
-
-interface Detalhe {
-  item: {
-    id: number
-    nome: string
-    categoriaId: number
-    unidade: Unidade
-    categoria: string
-    embalagem: Embalagem | null
-    aliases: string[]
-    emCompras: number
-  }
-  ultimoPorMercado: CompraDoItem[]
-  compras: CompraDoItem[]
-}
+import type { HistoricoDoItem, ItemDetalhe, ItemResumo, Unidade } from '../../../shared/types/api'
 
 const rota = useRoute()
 const id = Number(rota.params.id)
-const d = ref<Detalhe | null>(null)
+const d = ref<ItemDetalhe | null>(null)
 const nome = ref('')
 const categoriaId = ref<number | null>(null)
 const unidade = ref<Unidade>('un')
@@ -150,7 +119,7 @@ const { itens, recarregar: recarregarItens } = useItens()
 const { recarregar: recarregarCategorias } = useCategorias()
 
 async function carregar() {
-  const r = await tentar(() => $fetch<Detalhe>(`/api/itens/${id}`))
+  const r = await tentar(() => $fetch<ItemDetalhe>(`/api/itens/${id}`))
   if (!r) return
   d.value = r
   nome.value = r.item.nome
@@ -160,7 +129,7 @@ async function carregar() {
 }
 
 /** "R$ 22,50/kg" para compras com embalagem (exceto 1 un). */
-function porConteudo(c: CompraDoItem) {
+function porConteudo(c: HistoricoDoItem) {
   if (!c.embalagem || c.precoBase === null || (c.embalagem.unidade === 'un' && c.embalagem.qtd === 1)) return ''
   return `${formatarDinheiro(c.precoBase)}${rotuloBase(baseDe(c.embalagem.unidade))}`
 }

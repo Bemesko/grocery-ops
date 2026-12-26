@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  comprasComparaveis,
   adiarAte,
   idaDoHorizonte,
   mediana,
@@ -159,5 +160,33 @@ describe('recompra: os limites', () => {
   it('urgência: a parte da duração que já passou', () => {
     assert.equal(urgencia(preverRecompra({ compras: quinzenal, antecedencias: [], hoje: '2026-11-05' })!), 0.5)
     assert.deepEqual(quantidadesComparaveis([]), [])
+  })
+})
+
+describe('#134: histórico em unidades e em kg', () => {
+  const linha = (dia: string, unidade: 'un' | 'kg', quantidade: number) => ({ dia, unidade, quantidade, embalagem: null })
+  it('alternando toda semana, a última dura uma semana, e não 3 dias', () => {
+    const compras = comprasComparaveis([
+      linha('2026-12-01', 'un', 2), linha('2026-12-08', 'kg', 0.9), linha('2026-12-15', 'un', 2), linha('2026-12-22', 'kg', 0.9),
+    ])
+    assert.deepEqual(compras.map((c) => c.quantidade), [1, 1, 1, 1])
+    assert.equal(preverRecompra({ compras, antecedencias: [], hoje: '2026-12-23' })!.duracaoDias, 7)
+  })
+  it('com compras suficientes desde a troca, vale só a unidade nova', () => {
+    const novas = [linha('2026-12-08', 'kg', 1), linha('2026-12-15', 'kg', 1), linha('2026-12-22', 'kg', 2)]
+    assert.deepEqual(comprasComparaveis([linha('2026-12-01', 'un', 5), ...novas]), novas.map(({ dia, quantidade }) => ({ dia, quantidade })))
+    const poucas = comprasComparaveis([linha('2026-12-01', 'un', 5), ...novas.slice(1)])
+    assert.deepEqual(poucas, ['2026-12-01', '2026-12-15', '2026-12-22'].map((dia) => ({ dia, quantidade: 1 })))
+  })
+  it('a ordem em que as linhas chegam não importa: vale a unidade do último dia', () => {
+    const linhas = [
+      linha('2026-12-22', 'kg', 3), linha('2026-11-24', 'un', 5), linha('2026-12-08', 'kg', 1), linha('2026-12-01', 'un', 5), linha('2026-12-15', 'kg', 2),
+    ]
+    assert.deepEqual(comprasComparaveis(linhas).map((c) => [c.dia, c.quantidade]), [['2026-12-22', 3], ['2026-12-08', 1], ['2026-12-15', 2]])
+  })
+  it('as duas no mesmo dia contam uma vez; numa unidade só, nada muda', () => {
+    assert.deepEqual(comprasComparaveis([linha('2026-12-01', 'un', 2), linha('2026-12-01', 'kg', 0.9)]), [{ dia: '2026-12-01', quantidade: 1 }])
+    assert.deepEqual(comprasComparaveis([linha('2026-12-01', 'un', 2)]), [{ dia: '2026-12-01', quantidade: 2 }])
+    assert.deepEqual(comprasComparaveis([]), [])
   })
 })

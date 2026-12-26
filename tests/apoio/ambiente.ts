@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import net from 'node:net'
 import postgres from 'postgres'
+import { conferirInvariantes, conferirTelas } from './invariantes.ts'
 import { ENTIDADE_HA, TOKEN_HA, iniciarHaFalso, type HaFalso } from './ha-falso.ts'
 import { iniciarSefazFalsa, type SefazFalsa } from './sefaz-falsa.ts'
 
@@ -23,8 +24,12 @@ export interface Ambiente {
   sql: postgres.Sql
   ha: HaFalso
   sefaz: SefazFalsa
-  /** Apaga os dados entre os testes (categorias, migrações e configuração ficam). */
+  /**
+   * Confere as leis do banco no que o teste anterior deixou e apaga os dados (categorias, migrações e
+   * configuração ficam). Um erro aqui é do teste anterior, não do que vai começar.
+   */
   limpar(): Promise<void>
+  /** Confere as leis do banco e desliga tudo. */
   encerrar(): Promise<void>
 }
 
@@ -125,27 +130,33 @@ export async function iniciarAmbiente(
   await esperar(url, rotaDeSubida, processo, log)
 
   const sql = postgres(urlBanco.toString(), { max: 2, onnotice: () => {} })
+  const conferir = async () => {
+    await conferirInvariantes(sql)
+    await conferirTelas(url, sql)
+  }
+  const apagar = async () => {
+    await sql.unsafe(`truncate ${TABELAS.join(', ')} restart identity cascade`)
+    await sql`update configuracao set valor = '4' where chave = 'dia_preferido'`
+    ha.itens.length = 0
+    ha.chamadas.length = 0
+    ha.modo = 'ok'
+    sefaz.chamadas.length = 0
+  }
+  const desligar = async () => {
+    processo.kill('SIGTERM')
+    await new Promise((ok) => (processo.exitCode !== null ? ok(null) : processo.once('exit', ok)))
+    await sql.end()
+    await Promise.all([ha.fechar(), sefaz.fechar()])
+    await admin.unsafe(`drop database if exists ${banco} with (force)`)
+    await admin.end()
+  }
   return {
     url,
     urlBanco: urlBanco.toString(),
     sql,
     ha,
     sefaz,
-    async limpar() {
-      await sql.unsafe(`truncate ${TABELAS.join(', ')} restart identity cascade`)
-      await sql`update configuracao set valor = '4' where chave = 'dia_preferido'`
-      ha.itens.length = 0
-      ha.chamadas.length = 0
-      ha.modo = 'ok'
-      sefaz.chamadas.length = 0
-    },
-    async encerrar() {
-      processo.kill('SIGTERM')
-      await new Promise((ok) => (processo.exitCode !== null ? ok(null) : processo.once('exit', ok)))
-      await sql.end()
-      await Promise.all([ha.fechar(), sefaz.fechar()])
-      await admin.unsafe(`drop database if exists ${banco} with (force)`)
-      await admin.end()
-    },
+    limpar: () => conferir().finally(apagar),
+    encerrar: () => conferir().finally(desligar),
   }
 }

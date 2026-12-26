@@ -44,7 +44,7 @@ Etapas, na ordem do uso: **Anotar → Preparar a ida → No mercado → Fechar a
 - Agrupada por categoria, na ordem dos corredores.
 - **Sugestões de recompra** (#19): ao tocar no campo "adicionar", ainda vazio, aparecem chips com os itens que costumam voltar e estão perto de acabar ("Café · há 13 d"). Tocar no nome adiciona o item à lista; o ✕ **adia** a sugestão (some por cerca de uma duração do item, ou até ele ser comprado de novo). Sem sugestões, nada aparece. A regra, por item:
   - Só entram itens com compras finalizadas em pelo menos 3 dias distintos (inclusive as importadas por CSV e NFC-e) que não estão abertos na lista.
-  - **Duração** da última compra = quantidade comprada ÷ consumo por dia, com o consumo de cada ciclo = quantidade ÷ dias até a compra seguinte, e a mediana dos ciclos. Comprar o dobro dura o dobro. Com embalagem conhecida na mesma base (kg, L, un) em todas as compras, a quantidade é o conteúdo (2 × 800 g = 1,6 kg).
+  - **Duração** da última compra = quantidade comprada ÷ consumo por dia, com o consumo de cada ciclo = quantidade ÷ dias até a compra seguinte, e a mediana dos ciclos. Comprar o dobro dura o dobro. Com embalagem conhecida na mesma base (kg, L, un) em todas as compras, a quantidade é o conteúdo (2 × 800 g = 1,6 kg). Item comprado ora por unidade, ora por kg: valem as compras desde a última troca; se são menos de 3 dias, valem todas, só pelos intervalos.
   - **Antecedência**: a mediana dos dias entre o item entrar na lista e ser comprado (só com 2 amostras ou mais, no máximo metade da duração) é descontada da duração, para sugerir quando o item costuma ser anotado.
   - Aparece quando, até a **próxima ida ao mercado** (o dia preferencial, ver "Orçamento"), o item chega a 80% da duração. Deixa de aparecer passadas 3 durações sem comprar (saiu da rotina).
   - Mostra no máximo 8, os mais atrasados primeiro. As constantes ficam em `shared/utils/recompra.ts`.
@@ -115,7 +115,7 @@ A lista é o que a casa precisa; a ida ao mercado leva só uma parte. Preparar a
 - Resumo: total e diferença para o orçamento; divergência entre a nota e a soma dos itens (se a nota foi informada); distribuição por categoria em barras; top 5 itens que mais pesaram; itens fora da lista (quantidade e R$); maiores altas e baixas.
 - **Total oficial**: com o total da nota (digitado ou lido da NFC-e), ele é o total da compra para o orçamento, o saldo, os Gastos e o histórico. As categorias e os itens continuam somando os itens; a diferença entre a nota e os itens aparece como a linha "Diferença da nota" nas categorias (em Gastos e no detalhe da compra), sem ser distribuída entre os itens. Sem nota, vale a soma dos itens.
 - Itens comprados saem da lista; os não comprados ficam, e a seleção "nesta ida" é limpa.
-- Histórico de compras: lista de compras finalizadas, com detalhe e edição (corrigir preço ou quantidade depois). "Excluir compra" apaga uma compra finalizada, com os itens e a nota dela; a lista não muda e não dá para desfazer (a compra em andamento se cancela).
+- Histórico de compras: lista de compras finalizadas, com detalhe e edição (corrigir preço ou quantidade depois). Corrigir a data dá o mesmo saldo que registrar com a data certa; data futura é recusada. "Cancelar" uma compra em andamento descarta os itens e a nota dela: a nota pode ser registrada de novo. "Excluir compra" apaga uma compra finalizada, com os itens e a nota dela; a lista não muda e não dá para desfazer (a compra em andamento se cancela).
 - Nota fiscal: ver "Nota fiscal (NFC-e)".
 
 ### Nota fiscal (NFC-e)
@@ -194,6 +194,7 @@ Exemplo sem recarga cadastrada (novembro/2026, sexta): as idas são nos dias 6, 
 A comparação ignora marca. O tamanho da embalagem entra quando é conhecido (ver "Embalagem e reduflação").
 
 - **Preço de referência** de um item num mercado: o preço unitário (R$/un ou R$/kg) da compra mais recente desse item nesse mercado.
+- **Unidade e kg nunca se misturam**: o preço, a última quantidade, a variação e a soma em Gastos de um item valem dentro da mesma unidade. Quem compra manga ora por unidade, ora por kg, vê as duas quantidades separadas em Gastos.
 - **Embalagens diferentes**: as referências de um item nos vários mercados são levadas para a mesma embalagem pelo preço por kg/L/un, quando os tamanhos são comparáveis (ex.: 800 g × 1 kg). A embalagem base é a habitual do item; sem ela, a da compra mais recente com embalagem. O "Preparar a ida" diz em quantos itens de cada mercado isso aconteceu.
 - **Quantidade estimada**: a da lista, na unidade do item ("300 g" num item por kg é 0,3); senão a da última compra do item (útil para kg); senão 1. Quando a unidade anotada não combina com a do item ("2 kg" num item por unidade, "2 pacotes" num item por kg), vale a da última compra.
 - **Estimativa no mercado M**: soma dos itens com referência em M, com a cobertura (`11/12`).
@@ -202,7 +203,7 @@ A comparação ignora marca. O tamanho da embalagem entra quando é conhecido (v
 
 ### ↑↓ do preço
 
-Compara o preço unitário com a compra anterior do mesmo item no mesmo mercado: `+8% (R$ 4,59 → R$ 4,99)`. Sem histórico no mercado, compara com o outro e diz qual ("vs Atacado"). Variação abaixo de 1% aparece como "=". Com embalagens de tamanhos diferentes, compara o preço por kg/L/un e diz isso no selo (`▲ 12%/kg`).
+Compara o preço unitário com a compra anterior do mesmo item, na mesma unidade, no mesmo mercado: `+8% (R$ 4,59 → R$ 4,99)`. Sem histórico no mercado, compara com o outro e diz qual ("vs Atacado"). Variação abaixo de 1% aparece como "=". Com embalagens de tamanhos diferentes, compara o preço por kg/L/un e diz isso no selo (`▲ 12%/kg`).
 
 ### Embalagem e reduflação
 
@@ -263,7 +264,7 @@ Colunas, uma linha por item comprado:
 | --- | --- | --- |
 | `data` | sim | `AAAA-MM-DD` |
 | `mercado` | sim | nome; criado se não existir |
-| `item` | sim | nome genérico; casado pelo nome normalizado |
+| `item` | sim | nome genérico; casado pelo nome normalizado ou por um dos outros nomes do item |
 | `categoria` | sim | nome de uma categoria existente |
 | `unidade` | sim | `un` ou `kg` |
 | `quantidade` | sim | número com vírgula decimal (`1,5`) |

@@ -11,7 +11,7 @@ export async function montarLista(sql: Sql): Promise<RespostaLista> {
     order by li.prioritario desc, i.nome
   `
   const mercados = await sql<Mercado[]>`select id, nome from mercado order by nome`
-  const refs = referenciasPorItem(await referencias(sql))
+  const refs = await referencias(sql)
   const quantidades = await ultimasQuantidades(sql)
   const habituais = await embalagensHabituais(sql)
   const [atual] = await sql<NonNullable<RespostaLista['compraAtual']>[]>`
@@ -20,10 +20,10 @@ export async function montarLista(sql: Sql): Promise<RespostaLista> {
   `
   return {
     itens: itens.map((li) => {
-      const qtd = quantidadeEstimada(li.quantidade, quantidades.get(li.itemId), li.unidade)
+      const qtd = quantidadeEstimada(li.quantidade, quantidades.get(li.itemId)?.[li.unidade], li.unidade)
       return {
         ...li,
-        ...estimarPorMercado(refs.get(li.itemId) ?? [], qtd, habituais.get(li.itemId) ?? null),
+        ...estimarPorMercado(naUnidade(refs.get(li.itemId), li.unidade), qtd, habituais.get(li.itemId) ?? null),
       }
     }),
     mercados,

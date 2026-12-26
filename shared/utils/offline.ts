@@ -213,18 +213,19 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
   function estimarLinha(l: ListaItem) {
     const item = itemPorId.get(l.itemId)
     if (!item) return
-    const qtd = quantidadeEstimada(l.quantidade, item.ultimaQuantidade, item.unidade)
-    Object.assign(l, estimarPorMercado(referenciasDoItem(item.precos), qtd, item.embalagem))
+    const qtd = quantidadeEstimada(l.quantidade, item.ultimaQuantidade?.[item.unidade], item.unidade)
+    Object.assign(l, estimarPorMercado(referenciasDoItem(item.precos, item.unidade), qtd, item.embalagem))
   }
 
   /** Preenche a linha do carrinho como o servidor fará (server/utils/carrinho.ts). */
   function preencher(l: CompraItem, d: DadosLinha) {
-    const refs = referenciasDoItem(itemPorId.get(l.itemId)?.precos)
+    const refs = referenciasDoItem(itemPorId.get(l.itemId)?.precos, d.unidade)
     const estimado = () => referenciaPara(refs, compra!.mercadoId)?.preco ?? 0
+    // Continuar "sem preço" na mesma unidade mantém a estimativa que a linha já tem.
+    const mantem = l.precoPendente && l.unidade === d.unidade
     l.unidade = d.unidade
     l.quantidade = d.quantidade
-    // Continuar "sem preço" mantém a estimativa que a linha já tem.
-    l.precoUnitario = d.precoPendente ? (l.precoPendente ? l.precoUnitario : estimado()) : (d.precoUnitario ?? l.precoUnitario)
+    l.precoUnitario = d.precoPendente ? (mantem ? l.precoUnitario : estimado()) : (d.precoUnitario ?? l.precoUnitario)
     l.precoPendente = d.precoPendente
     l.precoCheio = d.precoCheio
     l.variante = d.variante
@@ -353,10 +354,11 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
       for (const l of linhas) {
         const item = itemPorId.get(l.itemId)
         if (!item) continue
-        item.ultimaQuantidade = l.quantidade
+        item.ultimaQuantidade = { ...(item.ultimaQuantidade ?? {}), [l.unidade]: l.quantidade }
         if (l.precoPendente) continue
         const { precoUnitario: preco, quantidade, variante, embalagem } = l
-        item.precos = { ...item.precos, [compra.mercadoId]: { preco, quantidade, variante, data, embalagem } }
+        const ref = { preco, quantidade, variante, data, embalagem }
+        item.precos = { ...item.precos, [compra.mercadoId]: { ...item.precos[compra.mercadoId], [l.unidade]: ref } }
       }
       const pegos = new Set(linhas.filter((l) => l.daLista).map((l) => l.itemId))
       lista = lista.filter((l) => !pegos.has(l.itemId))
@@ -401,9 +403,9 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
             doServidor || !item
               ? { estimativa: doServidor?.estimativa ?? null, estimativaOutroMercado: doServidor?.estimativaOutroMercado ?? false }
               : estimarNoMercado(
-                  referenciasDoItem(item.precos),
+                  referenciasDoItem(item.precos, item.unidade),
                   emCurso.mercadoId,
-                  quantidadeEstimada(l.quantidade, item.ultimaQuantidade, item.unidade),
+                  quantidadeEstimada(l.quantidade, item.ultimaQuantidade?.[item.unidade], item.unidade),
                   item.embalagem,
                 )
           const { itemId, nome, categoriaId, unidade, quantidade, variante, prioritario, nestaIda } = l

@@ -363,19 +363,19 @@ function semanasTexto(semanas: number) {
   return n <= 1 ? 'semana' : `${n} semanas`
 }
 
-function referenciaDe(itemId: number): PrecoReferencia | null {
+function referenciaDe(itemId: number, unidade: Unidade): PrecoReferencia | null {
   if (!compra.value) return null
-  return itens.value.find((i) => i.id === itemId)?.precos[compra.value.mercadoId] ?? null
+  return itens.value.find((i) => i.id === itemId)?.precos[compra.value.mercadoId]?.[unidade] ?? null
 }
 
 function abrirPendente(p: PendenteMercado) {
   const item = itens.value.find((i) => i.id === p.itemId)
-  const ref = referenciaDe(p.itemId)
+  const ref = referenciaDe(p.itemId, p.unidade)
   folha.value = {
     chave: `p${p.listaItemId}`,
     titulo: p.nome,
     unidade: p.unidade,
-    quantidade: quantidadeDoTexto(p.quantidade, p.unidade) ?? ref?.quantidade ?? item?.ultimaQuantidade ?? null,
+    quantidade: quantidadeDoTexto(p.quantidade, p.unidade) ?? ref?.quantidade ?? item?.ultimaQuantidade?.[p.unidade] ?? null,
     referencia: ref,
     inicial: null,
     precisaCategoria: false,
@@ -392,7 +392,7 @@ function abrirLinha(c: CompraItem) {
     unidade: c.unidade,
     quantidade: c.quantidade,
     // A compra em andamento não está finalizada: o último preço do item aqui é o da compra anterior.
-    referencia: referenciaDe(c.itemId),
+    referencia: referenciaDe(c.itemId, c.unidade),
     inicial: {
       unidade: c.unidade,
       quantidade: c.quantidade,
@@ -433,12 +433,12 @@ async function porNaLista(corpo: Record<string, unknown>, nome: string) {
 function escolherExistente(item: ItemResumo) {
   if (soNaLista.value) return porNaLista(corpoDoItem(item.id), item.nome)
   adicionandoNovo.value = false
-  const ref = referenciaDe(item.id)
+  const ref = referenciaDe(item.id, item.unidade)
   folha.value = {
     chave: `i${item.id}`,
     titulo: item.nome,
     unidade: item.unidade,
-    quantidade: ref?.quantidade ?? item.ultimaQuantidade,
+    quantidade: ref?.quantidade ?? item.ultimaQuantidade?.[item.unidade] ?? null,
     referencia: ref,
     inicial: null,
     precisaCategoria: false,

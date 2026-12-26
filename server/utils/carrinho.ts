@@ -1,3 +1,4 @@
+import type { Unidade } from '../../shared/types/api'
 import type { Sql } from './db'
 
 /** Campos de uma linha do carrinho, validados. Preços em centavos. */
@@ -19,12 +20,12 @@ export function lerLinhaCarrinho(corpo: Record<string, unknown> | undefined) {
 }
 
 /**
- * Preço estimado de um item sem preço informado: o último neste mercado, senão o de outro
- * mercado, senão 0. Não vira referência (referencias() ignora linhas com preço pendente).
+ * Preço estimado de um item sem preço informado: o último neste mercado e nesta unidade, senão o
+ * de outro mercado, senão 0. Não vira referência (referencias() ignora linhas com preço pendente).
  */
-export async function precoEstimado(sql: Sql, itemId: number, mercadoId: number): Promise<number> {
-  const refs = referenciasPorItem(await referencias(sql))
-  return referenciaPara(refs.get(itemId) ?? [], mercadoId)?.preco ?? 0
+export async function precoEstimado(sql: Sql, itemId: number, mercadoId: number, un: Unidade): Promise<number> {
+  const refs = await referencias(sql)
+  return referenciaPara(naUnidade(refs.get(itemId), un), mercadoId)?.preco ?? 0
 }
 
 export async function compraEditavel(sql: Sql, id: number) {
@@ -71,7 +72,7 @@ export async function registrarLinha(sql: Sql, compraId: number, corpo: Record<s
       and not exists (select 1 from compra_item ci where ci.compra_id = ${compraId} and ci.lista_item_id = li.id)
   `
   // Sem preço (#52): entra com a estimativa (deste mercado, de outro, ou 0) e fica marcada.
-  const preco = linha.precoPendente ? await precoEstimado(sql, item.id, compra.mercadoId) : linha.preco!
+  const preco = linha.precoPendente ? await precoEstimado(sql, item.id, compra.mercadoId, un) : linha.preco!
   const [criado] = await sql`
     insert into compra_item (compra_id, item_id, lista_item_id, variante, unidade, quantidade,
       preco_unitario_centavos, preco_cheio_centavos, da_lista, total_centavos, embalagem_qtd, embalagem_unidade,
@@ -93,7 +94,7 @@ export async function corrigirLinha(sql: Sql, compraId: number, linhaId: number,
     where id = ${linhaId} and compra_id = ${compraId}
   `
   if (!atual) erro(404, 'Item não está nesta compra')
-  const un = linha.unidade ?? (atual.unidade as string)
+  const un = linha.unidade ?? (atual.unidade as Unidade)
   const quantidade = linha.quantidade ?? (atual.quantidade as number)
   const mudaEmbalagem = 'embalagem' in corpo || un === 'kg'
   const embalagem = un === 'un' ? linha.embalagem : null
@@ -102,8 +103,8 @@ export async function corrigirLinha(sql: Sql, compraId: number, linhaId: number,
   const preco =
     linha.preco !== null && !pendente
       ? linha.preco
-      : pendente && !(atual.precoPendente as boolean)
-        ? await precoEstimado(sql, atual.itemId as number, compra.mercadoId)
+      : pendente && (!(atual.precoPendente as boolean) || un !== atual.unidade)
+        ? await precoEstimado(sql, atual.itemId as number, compra.mercadoId, un)
         : (atual.precoUnitarioCentavos as number)
   const unidades = un === 'kg' ? ('unidades' in corpo ? linha.unidades : sql`unidades`) : null
   await sql`

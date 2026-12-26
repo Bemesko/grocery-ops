@@ -1,7 +1,7 @@
 // Sugestões de recompra (#19): lê o histórico e aplica as contas de shared/utils/recompra.ts.
-import type { Sugestao } from '../../shared/types/api'
+import type { Sugestao, Unidade } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
-import type { Horizonte, Previsao } from '../../shared/utils/recompra'
+import type { Horizonte, LinhaDoHistorico, Previsao } from '../../shared/utils/recompra'
 import type { Sql } from './db'
 
 /**
@@ -12,7 +12,7 @@ import type { Sql } from './db'
 export async function previsoes(sql: Sql, hoje: string, itemId?: number): Promise<Map<number, Previsao>> {
   const filtro = itemId ? sql`and ci.item_id = ${itemId}` : sql``
   const compras = await sql`
-    select ci.item_id, c.data, ci.quantidade, ci.embalagem_qtd, ci.embalagem_unidade
+    select ci.item_id, c.data, ci.unidade, ci.quantidade, ci.embalagem_qtd, ci.embalagem_unidade
     from compra_item ci join compra c on c.id = ci.compra_id
     where c.status = 'finalizada' ${filtro}
     order by ci.item_id, c.data
@@ -27,12 +27,13 @@ export async function previsoes(sql: Sql, hoje: string, itemId?: number): Promis
     order by li.id, c.data
   `
 
-  const linhasPorItem = new Map<number, { dia: string; quantidade: number; embalagem: Embalagem | null }[]>()
+  const linhasPorItem = new Map<number, LinhaDoHistorico[]>()
   for (const l of compras) {
     const lista = linhasPorItem.get(l.itemId as number) ?? []
     const unidade = l.embalagemUnidade as Embalagem['unidade'] | null
     lista.push({
       dia: l.data as string,
+      unidade: l.unidade as Unidade,
       quantidade: l.quantidade as number,
       embalagem: l.embalagemQtd && unidade ? { qtd: Number(l.embalagemQtd), unidade } : null,
     })
@@ -47,9 +48,8 @@ export async function previsoes(sql: Sql, hoje: string, itemId?: number): Promis
 
   const mapa = new Map<number, Previsao>()
   for (const [id, linhas] of linhasPorItem) {
-    const quantidades = quantidadesComparaveis(linhas)
     const previsao = preverRecompra({
-      compras: linhas.map((l, i) => ({ dia: l.dia, quantidade: quantidades[i]! })),
+      compras: comprasComparaveis(linhas),
       antecedencias: antecedenciasPorItem.get(id) ?? [],
       hoje,
     })

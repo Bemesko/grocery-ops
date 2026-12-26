@@ -19,5 +19,6 @@ export const mudancas: Mudanca[] = [
   { funcao: 'totalItem', motivo: 'meio centavo exato arredonda para cima; antes o ponto flutuante tirava 1 centavo em alguns pesos', pedido: 'bug achado pelas propriedades (o dono pediu para corrigir todos)', tag: 'v1.0.0' },
   { funcao: 'quantidadeDoTexto', motivo: 'lê a unidade anotada: "300 g" num item por kg é 0,3', pedido: '#127', tag: 'v1.0.0' },
   { funcao: 'quantidadeEstimada', motivo: '"300 g" não vira mais 300 kg na estimativa', pedido: '#127', tag: 'v1.0.0' },
-  { funcao: 'projetar', motivo: 'a tela sem conexão usa as mesmas contas corrigidas', pedido: '#127', tag: 'v1.0.0' },
+  { funcao: 'projetar', motivo: 'a tela sem conexão usa as mesmas contas corrigidas, e guarda o preço por unidade e por kg em separado', pedido: '#127 e #134', tag: 'v1.0.0' },
+  { funcao: 'referenciasDoItem', motivo: 'cada preço diz se é por unidade ou por kg, e só vêm os da unidade pedida', pedido: '#134', tag: 'v1.0.0' },
 ]

@@ -24,6 +24,7 @@ export const REGRAS = {
   'saude-e-porta': 'a porta e as sondas são um contrato entre o código, o Dockerfile e deploy/base: mude todos juntos.',
   'logs-sem-dados-pessoais': 'use `log()` com uma chave de CHAVES_DE_LOG. Nome, CPF, link da nota e itens da lista nunca vão para o log.',
   'sql-parametrizado': 'use o template `sql`...``, que passa os valores como parâmetros.',
+  'leituras-com-contrato': 'acrescente o schema da resposta em shared/contratos/api.ts, o tipo dele em tests/tipos/contratos.ts e a rota em LEITURAS (tests/apoio/rotas.ts).',
   'promessas-esperadas': 'use `await` (ou `.catch(...)`, se for de propósito em segundo plano). No driver `postgres`, a consulta sem `await` nem chega a rodar.',
   'gravar-sem-atalho': 'na Lista e no Mercado, grave com `registrar(...)` de useOffline. Um `$fetch` com outro nome, ou dentro de uma função de app/utils ou app/composables, também se perde sem conexão.',
   'logs-sem-texto-livre': 'registre um id, uma contagem ou um valor de lista fechada. Texto livre pode levar nome, CPF ou link da nota para o log.',
