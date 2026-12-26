@@ -32,6 +32,8 @@ jobs:
         run: pre-commit run --all-files --show-diff-on-failure
       - name: Testes das regras e da arquitetura (make unit, no Node fixado)
         run: make unit
+      - name: Tipos do app, do servidor e dos testes (make tipos)
+        run: make tipos
 
   # Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de
   # produção, um Postgres de serviço e o HA e a SEFAZ falsos. Roda nos PRs, na main e sob demanda.

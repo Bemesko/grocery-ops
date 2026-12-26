@@ -17,31 +17,31 @@ export async function resolverItem(
   entrada: { itemId?: number | null; nome?: string | null; categoriaId?: number | null; unidade?: Unidade | null },
 ): Promise<ItemBanco> {
   if (entrada.itemId) {
-    const [item] = await sql`select id, nome, categoria_id, unidade from item where id = ${entrada.itemId}`
+    const [item] = await sql<ItemBanco[]>`select id, nome, categoria_id, unidade from item where id = ${entrada.itemId}`
     if (!item) erro(404, 'Item não encontrado')
-    return item as unknown as ItemBanco
+    return item
   }
   const nome = entrada.nome ? limparNome(entrada.nome) : ''
   if (!nome) erro(400, 'nome é obrigatório')
   const chave = normalizarNome(nome)
-  const [existente] = await sql`
+  const [existente] = await sql<ItemBanco[]>`
     select i.id, i.nome, i.categoria_id, i.unidade from item i
     where i.nome_normalizado = ${chave}
       or i.id = (select item_id from item_alias where alias_normalizado = ${chave})
     order by (i.nome_normalizado = ${chave}) desc
     limit 1
   `
-  if (existente) return existente as unknown as ItemBanco
+  if (existente) return existente
   if (!entrada.categoriaId) erro(422, 'Escolha a categoria do item novo', { precisaCategoria: true })
   const [categoria] = await sql`select id from categoria where id = ${entrada.categoriaId}`
   if (!categoria) erro(400, 'Categoria não encontrada')
-  const [criado] = await sql`
+  const [criado] = await sql<ItemBanco[]>`
     insert into item (nome, nome_normalizado, categoria_id, unidade)
     values (${nome}, ${chave}, ${entrada.categoriaId}, ${entrada.unidade ?? 'un'})
     on conflict (nome_normalizado) do update set nome_normalizado = excluded.nome_normalizado
     returning id, nome, categoria_id, unidade
   `
-  return criado as unknown as ItemBanco
+  return criado!
 }
 
 /**
@@ -115,9 +115,9 @@ export async function montarItens(sql: Sql): Promise<ItemResumo[]> {
 }
 
 export async function montarCategorias(sql: Sql): Promise<Categoria[]> {
-  return (await sql`
+  return sql<Categoria[]>`
     select c.id, c.nome, c.ordem, count(i.id)::int8 as itens
     from categoria c left join item i on i.categoria_id = c.id
     group by c.id order by c.ordem, c.nome
-  `) as unknown as Categoria[]
+  `
 }

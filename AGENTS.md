@@ -19,7 +19,7 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 
 # Restrições
 
-- **Quando um teste de arquitetura falhar, conserte a mudança, não o teste.** NUNCA acrescente uma exceção, nem afrouxe, pule ou apague uma regra de `tests/arquitetura`, sem o dono ter aprovado aquela mudança na conversa. Se a regra parecer errada ou não puder ser cumprida, pare e pergunte. CI verde nunca é o motivo
+- **Quando um teste de arquitetura falhar, conserte a mudança, não o teste.** NUNCA acrescente uma exceção, nem afrouxe, pule ou apague uma regra de `tests/arquitetura` ou de `tests/tipos`, sem o dono ter aprovado aquela mudança na conversa. Se a regra parecer errada ou não puder ser cumprida, pare e pergunte. CI verde nunca é o motivo
 - A imagem da app nunca é escrita aqui: nada de `images:` em `deploy/base`
 - Repo e pacote GHCR públicos (o ArgoCD não tem credencial para a conta pessoal)
 - Nunca versionar o nome da tailnet (`*.ts.net`), hostname, usuário ou kubeconfig
@@ -31,7 +31,8 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 # Testes
 
 - `make test` (WSL): pre-commit completo, incluindo kubeconform + kube-linter de `deploy/base`, e os testes das regras
-- `tests/arquitetura`: as regras deste repo como testes, no `make unit`. Regra nova é um teste ali, com um caso ruim que falha, e não só uma frase num documento. Precisa das tags (`git fetch --tags`): compara com a última release
+- `make tipos` confere os tipos do app, do servidor e dos testes. Consulta ao banco leva o tipo da linha: sql<Linha[]>`...`. Tipo novo em `shared/types/api.ts` com schema `zod` entra em `tests/tipos/contratos.ts`, que exige que os dois sejam iguais
+- `tests/arquitetura`: as regras deste repo como testes, no `make unit`. Regra nova é um teste ali, com um caso ruim que falha, e não só uma frase num documento. A regra que depende do tipo de um valor vai em `tests/tipos`. Precisa das tags (`git fetch --tags`): compara com a última release
 - `make integracao` e `make e2e-app` (WSL, depois de `make db install build-app`): integração + contrato (API real, Postgres, HA e SEFAZ falsos em `tests/apoio`, schemas `zod` em `shared/contratos`) e Playwright no celular. No CI rodam em PRs e na `main` (job `app`): rode os dois no WSL antes de abrir o PR. Mudou o formato de uma resposta da API? Atualize `shared/contratos/api.ts`
 - Regra de dinheiro ou de calendário em `shared/utils`: além dos exemplos, escreva uma propriedade (`tests/propriedades`, com `fast-check` e os geradores de `tests/apoio/geradores.ts`; `make unit` roda). Falhou? A saída traz a semente e o menor caso, que vira também um teste de exemplo
 - Fixtures de NFC-e são sempre fictícias (`tests/fixtures`): nunca uma nota real

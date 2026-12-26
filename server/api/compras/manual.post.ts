@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const sql = await useDb()
   const [mercado] = await sql`select nome from mercado where id = ${mercadoId}`
   if (!mercado) erro(404, 'mercado não encontrado')
-  const [compra] = await sql`
+  const [compra] = await sql<{ id: number }[]>`
     insert into compra (mercado_id, status, data, iniciada_em, finalizada_em, total_nota_centavos, origem)
     values (${mercadoId}, 'finalizada', ${data}, ${data === hoje ? new Date() : meioDiaSP(data)},
       ${data === hoje ? new Date() : meioDiaSP(data)}, ${total}, 'manual')
@@ -22,5 +22,5 @@ export default defineEventHandler(async (event) => {
   metricas.comprasFinalizadas.add(1, atributos)
   metricas.valorCompra.record(total / 100, atributos)
   log('info', 'compra manual registrada', { compra_id: compra!.id, total_centavos: total })
-  return { compraId: compra!.id as number }
+  return { compraId: compra!.id }
 })

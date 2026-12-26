@@ -111,8 +111,7 @@ const executar: Record<TipoOperacao, (tx: Sql, op: Operacao, ctx: Contexto) => P
  */
 async function aplicar(sql: Sql, op: Operacao, ctx: Contexto): Promise<number | null> {
   let aoGravar: Efeito['aoGravar']
-  const entidade = await sql.begin(async (transacao) => {
-    const tx = transacao as unknown as Sql
+  const entidade = await sql.begin(async (tx) => {
     const [nova] = await tx`
       insert into operacao (id, tipo) values (${op.id}, ${op.tipo}) on conflict (id) do nothing returning id
     `

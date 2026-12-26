@@ -102,11 +102,11 @@ async function rodada(sql: Sql, span: Span): Promise<EstadoAlexa> {
       )
       const faltam = itensHa.filter((i) => !ja.has(i.uid))
       if (!faltam.length) return 0
-      const itensApp = (await tx`
+      const itensApp = await tx<{ id: number; nome: string; aliases: string[] }[]>`
         select i.id, i.nome,
           coalesce((select array_agg(a.alias) from item_alias a where a.item_id = i.id), '{}') as aliases
         from item i
-      `) as unknown as { id: number; nome: string; aliases: string[] }[]
+      `
       // Item que o app não conhece entra em "Outros" (ou na última categoria, se não houver).
       const [categoria] = await tx`
         select id from categoria order by (lower(nome) = 'outros') desc, ordem desc limit 1

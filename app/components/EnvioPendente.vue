@@ -50,7 +50,8 @@ const ROTULOS: Record<TipoOperacao, string> = {
 /** Quantidade e preço digitados, para poder registrar de outro jeito. */
 function detalhe(op: Operacao) {
   if (op.tipo !== 'compra.registrar' && op.tipo !== 'compra.corrigir') return ''
-  const d = op.corpo as unknown as DadosLinha
+  const d = op.corpo as DadosLinha | undefined
+  if (!d) return ''
   const preco = d.precoUnitario === null ? 'sem preço' : formatarDinheiro(d.precoUnitario)
   return `${formatarQuantidade(d.quantidade, d.unidade)} × ${preco} · `
 }

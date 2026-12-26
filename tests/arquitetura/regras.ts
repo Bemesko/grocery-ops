@@ -24,6 +24,10 @@ export const REGRAS = {
   'saude-e-porta': 'a porta e as sondas são um contrato entre o código, o Dockerfile e deploy/base: mude todos juntos.',
   'logs-sem-dados-pessoais': 'use `log()` com uma chave de CHAVES_DE_LOG. Nome, CPF, link da nota e itens da lista nunca vão para o log.',
   'sql-parametrizado': 'use o template `sql`...``, que passa os valores como parâmetros.',
+  'promessas-esperadas': 'use `await` (ou `.catch(...)`, se for de propósito em segundo plano). No driver `postgres`, a consulta sem `await` nem chega a rodar.',
+  'gravar-sem-atalho': 'na Lista e no Mercado, grave com `registrar(...)` de useOffline. Um `$fetch` com outro nome, ou dentro de uma função de app/utils ou app/composables, também se perde sem conexão.',
+  'logs-sem-texto-livre': 'registre um id, uma contagem ou um valor de lista fechada. Texto livre pode levar nome, CPF ou link da nota para o log.',
+  'tipos-sem-escape': 'dê o tipo certo (ex.: sql<Tipo[]>`...`) ou estreite o valor com um `if`. `any`, `as unknown as` e `@ts-ignore` desligam a checagem.',
   'testes-de-verdade': 'conserte o teste ou o código. Um teste pulado, sem `await` no fc.assert ou sem verificação fica verde sem conferir nada.',
 } as const
 export type Regra = keyof typeof REGRAS
@@ -135,4 +139,18 @@ export function chavesDe(no: No): string[] | null {
   if (no?.type !== 'ObjectExpression') return null
   const chaves = no.properties.map((p: No) => (p.type === 'SpreadElement' || p.computed ? null : (p.key.name ?? String(p.key.value))))
   return chaves.includes(null) ? null : chaves
+}
+
+/** As páginas e os componentes que elas mostram, direto ou por dentro de outro. */
+export function telasE(componentes: Fonte[], paginas: Fonte[]): Fonte[] {
+  const porNome = new Map(componentes.map((c) => [posix.basename(c.caminho, '.vue'), c]))
+  const telas = new Set(paginas)
+  for (const t of telas) for (const [, tag] of t.template.matchAll(/<([A-Z]\w+)/g)) if (porNome.has(tag!)) telas.add(porNome.get(tag!)!)
+  return [...telas]
+}
+
+/** Lista e Mercado, com os componentes delas: o que tem de funcionar sem conexão. */
+export function telasSemConexao(): Fonte[] {
+  const paginas = ['app/pages/index.vue', 'app/pages/mercado.vue'].map((c) => fonte(c, ler(c)))
+  return telasE(fontes('app/components'), paginas)
 }

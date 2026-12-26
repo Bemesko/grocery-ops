@@ -6,7 +6,7 @@ export interface CompraBanco extends Compra {
 }
 
 export async function buscarCompra(sql: Sql, id: number): Promise<CompraBanco> {
-  const [compra] = await sql`
+  const [compra] = await sql<CompraBanco[]>`
     select c.id, c.mercado_id, m.nome as mercado, c.status, c.data, c.origem,
       c.total_nota_centavos as total_nota, c.finalizada_em,
       ct.total, ct.itens as total_itens
@@ -14,7 +14,7 @@ export async function buscarCompra(sql: Sql, id: number): Promise<CompraBanco> {
     where c.id = ${id}
   `
   if (!compra) erro(404, 'Compra não encontrada')
-  return compra as unknown as CompraBanco
+  return compra
 }
 
 export async function compraEmAndamento(sql: Sql): Promise<CompraBanco | null> {
@@ -56,7 +56,7 @@ export async function montarCompraAtual(sql: Sql): Promise<RespostaCompraAtual> 
     select lista_item_id from compra_item where compra_id = ${compra.id} and lista_item_id is not null
   `
   const jaPegos = new Set(listaNoCarrinho.map((l) => l.listaItemId as number))
-  const lista = await sql`
+  const lista = await sql<Omit<PendenteMercado, 'estimativa' | 'estimativaOutroMercado'>[]>`
     select li.id as lista_item_id, li.item_id, i.nome, i.categoria_id, i.unidade, li.quantidade,
       li.prioritario, li.nesta_ida, li.variante
     from lista_item li join item i on i.id = li.item_id
@@ -67,13 +67,12 @@ export async function montarCompraAtual(sql: Sql): Promise<RespostaCompraAtual> 
   const quantidades = await ultimasQuantidades(sql)
   const habituais = await embalagensHabituais(sql)
   const pendentes = lista
-    .filter((l) => !jaPegos.has(l.listaItemId as number))
+    .filter((l) => !jaPegos.has(l.listaItemId))
     .map((l) => {
-      const itemId = l.itemId as number
-      const qtd = quantidadeEstimada(l.quantidade as string | null, quantidades.get(itemId))
+      const qtd = quantidadeEstimada(l.quantidade, quantidades.get(l.itemId))
       return {
-        ...(l as unknown as PendenteMercado),
-        ...estimarNoMercado(refs.get(itemId) ?? [], compra.mercadoId, qtd, habituais.get(itemId) ?? null),
+        ...l,
+        ...estimarNoMercado(refs.get(l.itemId) ?? [], compra.mercadoId, qtd, habituais.get(l.itemId) ?? null),
       }
     })
   const { finalizadaEm: _f, ...semData } = compra

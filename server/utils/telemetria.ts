@@ -141,13 +141,15 @@ function comSpan<T extends PromiseLike<unknown>>(consulta: T, partes: TemplateSt
   return consulta
 }
 
+const ehTemplate = (v: unknown): v is TemplateStringsArray => Array.isArray(v) && 'raw' in v
+
 export function instrumentarSql(sql: Sql): Sql {
   return new Proxy(sql, {
     apply(alvo, este, args) {
       const resultado = Reflect.apply(alvo, este, args)
       const primeiro = args[0] as unknown
-      if (Array.isArray(primeiro) && 'raw' in primeiro && resultado && typeof resultado.then === 'function') {
-        return comSpan(resultado, primeiro as unknown as TemplateStringsArray)
+      if (ehTemplate(primeiro) && resultado && typeof resultado.then === 'function') {
+        return comSpan(resultado, primeiro)
       }
       return resultado
     },

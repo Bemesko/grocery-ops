@@ -35,6 +35,7 @@ export default defineNitroPlugin((nitro) => {
     const status = (erro as { statusCode?: number }).statusCode ?? 500
     if (status < 500) return
     registrarErro(trace.getActiveSpan(), erro)
-    log('error', erro.message, { path: event?.path, method: event?.method, status })
+    // Sem a query: em /compartilhar?url=... ela traz o link da nota, que dá acesso aos dados do consumidor.
+    log('error', erro.message, { path: event?.path.split('?')[0], method: event?.method, status })
   })
 })

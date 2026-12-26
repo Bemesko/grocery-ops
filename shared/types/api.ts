@@ -8,7 +8,8 @@ export interface Categoria {
   id: number
   nome: string
   ordem: number
-  itens?: number
+  /** Quantos itens estão nela. */
+  itens: number
 }
 
 export interface Mercado {
@@ -309,6 +310,11 @@ export interface Configuracao {
 }
 
 /** Reserva do VR para marmitas e os pagamentos. */
+export interface Saldo {
+  budget: BaseBudget
+  ajustes: { id: number; em: string; saldo: number }[]
+}
+
 export interface Marmitas {
   /** Valor reservado no mês atual (0 = sem reserva). */
   reserva: number
