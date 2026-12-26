@@ -319,13 +319,8 @@
 </template>
 
 <script setup lang="ts">
-import type { Categoria, Configuracao, EstadoAlexa, Marmitas, Mercado, Recargas } from '../../shared/types/api'
-import type { BaseBudget } from '../../shared/utils/budget'
+import type { Categoria, Configuracao, EstadoAlexa, Marmitas, Mercado, Recargas, Saldo } from '../../shared/types/api'
 
-interface Saldo {
-  budget: BaseBudget
-  ajustes: { id: number; em: string; saldo: number }[]
-}
 interface Previa {
   totalLinhas: number
   erros: { linha: number; mensagem: string }[]

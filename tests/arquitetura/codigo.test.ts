@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test'
 import { posix } from 'node:path'
 import {
-  chavesDe, conferir, ehUso, fonte, fontes, nomeDe, percorrer, quebra, textoLiteral, type Fonte, type No, type Violacao,
+  chavesDe, conferir, ehUso, fonte, fontes, nomeDe, percorrer, quebra, telasE, telasSemConexao, textoLiteral, type Fonte, type No, type Violacao,
 } from './regras.ts'
 
 const camadaDe = (caminho: string) => caminho.split('/')[0]!
@@ -101,14 +101,6 @@ function impurezas(fs: Fonte[]): Violacao[] {
   return violacoes
 }
 
-/** As páginas e os componentes que elas mostram, direto ou por dentro de outro. */
-function telasE(componentes: Fonte[], paginas: Fonte[]): Fonte[] {
-  const porNome = new Map(componentes.map((c) => [posix.basename(c.caminho, '.vue'), c]))
-  const telas = new Set(paginas)
-  for (const t of telas) for (const [, tag] of t.template.matchAll(/<([A-Z]\w+)/g)) if (porNome.has(tag!)) telas.add(porNome.get(tag!)!)
-  return [...telas]
-}
-
 function gravacoesDiretas(telas: Fonte[]): Violacao[] {
   const violacoes: Violacao[] = []
   for (const f of telas) {
@@ -186,13 +178,9 @@ describe('shared/utils é puro', () => {
 })
 
 describe('Lista e Mercado sem conexão', () => {
-  const pagina = (c: string) => c === 'app/pages/index.vue' || c === 'app/pages/mercado.vue'
-
   it('as duas telas gravam pela fila', () => {
-    const fs = fontes('app')
-    const paginas = fs.filter((f) => pagina(f.caminho))
-    const telas = telasE(fs.filter((f) => f.caminho.startsWith('app/components/')), paginas)
-    conferir('gravar-pela-fila', paginas.length === 2 ? telas : [], gravacoesDiretas(telas))
+    const telas = telasSemConexao()
+    conferir('gravar-pela-fila', telas, gravacoesDiretas(telas))
   })
 
   it('caso ruim: gravação na página, dentro de um componente dela e com opções calculadas', () => {
@@ -216,5 +204,44 @@ describe('Lista e Mercado sem conexão', () => {
   it('caso ruim: falta de um lado, sobra do outro', () => {
     const f = fonte('x.ts', `type TipoOperacao = 'a' | 'b'\nconst aplicar: Record<TipoOperacao, () => void> = { a: () => {}, 'c': () => {} }`)
     quebra(operacoesIncompletas(tiposDeOperacao(f), { projetar: chavesDaConstante(f, 'aplicar') }), 'projetar: b', 'projetar: c')
+  })
+})
+
+/** O que desliga o `make tipos` num ponto do código. */
+function escapesDeTipo(fs: Fonte[]): Violacao[] {
+  const violacoes: Violacao[] = []
+  for (const f of fs) {
+    const achou = (o: string) => violacoes.push({ assunto: `${f.caminho}: ${o}`, problema: 'desliga a checagem de tipos' })
+    for (const [, diretiva] of f.texto.matchAll(/(?:\/\/|\/\*|<!--)\s*(@(?:ts|vue)-(?:ignore|nocheck|expect-error|skip))/g)) achou(diretiva!)
+    percorrer(f.ast, (no) => {
+      if (no.type === 'TSAnyKeyword') achou('any')
+      if (no.type !== 'TSAsExpression') return
+      const dentro = no.expression.type === 'ParenthesizedExpression' ? no.expression.expression : no.expression
+      if (dentro.type === 'TSAsExpression' && dentro.typeAnnotation.type === 'TSUnknownKeyword') achou('as unknown as')
+    })
+    if (/\bas\s+(any|unknown\s+as)\b/.test(f.template)) achou('as any no template')
+  }
+  return violacoes
+}
+
+describe('tipos', () => {
+  it('app/, server/ e shared/ não desligam a checagem', () => {
+    const fs = fontes('app', 'server', 'shared')
+    conferir('tipos-sem-escape', fs, escapesDeTipo(fs))
+  })
+
+  it('caso ruim: any, conversão dupla, diretiva e no template', () => {
+    const x = 'shared/x.ts'
+    const v = 'app/x.vue'
+    quebra(
+      escapesDeTipo([
+        fonte(x, '// @ts-ignore\nexport const a = (b: any) => (b as unknown) as string\nexport const c = "any" as string'),
+        fonte(v, '<template><p>{{ (a as any).b }}</p></template><script setup lang="ts">const a = 1</script>'),
+      ]),
+      `${x}: @ts-ignore`,
+      `${x}: any`,
+      `${x}: as unknown as`,
+      `${v}: as any no template`,
+    )
   })
 })

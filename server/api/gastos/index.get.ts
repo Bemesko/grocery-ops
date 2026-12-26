@@ -73,7 +73,7 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
     if (l.unidade === 'un' && !item.semConteudo) {
       const emb = embalagemDe(l.embQtd, l.embUnidade)
       const base: BaseEmbalagem | null = emb ? baseDe(emb.unidade) : null
-      if (!emb || base === 'un' || (item.conteudo && item.conteudo.base !== base)) {
+      if (!emb || !base || base === 'un' || (item.conteudo && item.conteudo.base !== base)) {
         item.semConteudo = true
         item.conteudo = null
       } else {

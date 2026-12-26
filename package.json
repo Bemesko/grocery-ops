@@ -18,9 +18,14 @@
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
+    "@types/node": "26.6.12",
     "@vite-pwa/assets-generator": "^2.0.0",
     "@vite-pwa/nuxt": "^1.1.1",
+    "@volar/typescript": "2.5.0-alpha.3",
+    "@vue/language-core": "3.4.5",
     "fast-check": "5.0.1",
+    "typescript": "6.0.3",
+    "vue-tsc": "3.4.5",
     "zod": "4.6.7"
   }
 }

@@ -47,6 +47,7 @@ O service worker só é gerado no build de produção. Para testar a instalaçã
 | --- | --- | --- | --- |
 | Unitários | `make unit` (dentro do `make test`) | todo PR (`lint`) | regras puras: orçamento, embalagem, NFC-e, casamento, Alexa |
 | Arquitetura | `make unit` | todo PR (`lint`) | regras do repo que o código não garante sozinho: camadas, `shared/utils` puro, gravação pela fila, migração publicada, versões iguais, logs e testes que não verificam nada ([tests/arquitetura](tests/arquitetura)) |
+| Tipos | `make tipos` | todo PR (`lint`) | tipos do app, do servidor e dos testes; contrato `zod` igual aos tipos do front; e regras que dependem de tipo: promessa sem `await`, `$fetch` com outro nome e texto livre no log ([tests/tipos](tests/tipos)) |
 | Integração e contrato | `make integracao` | PRs e `main` (job `app`) | API real + Postgres; contrato das respostas com o front ([shared/contratos/api.ts](shared/contratos/api.ts), `zod`) e com o Home Assistant e a SEFAZ falsos |
 | Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, sem conexão, nota fiscal, gastos e ajustes |
 | Cluster | job `plataforma` do CI | PRs e `main` | contrato de `deploy/base` e, num k3s, `/healthz`, `/readyz`, banco e telemetria |

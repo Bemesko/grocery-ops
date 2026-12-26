@@ -3,7 +3,13 @@ import { suppressTracing } from '@opentelemetry/core'
 import postgres from 'postgres'
 import { migracoes } from '../db/migracoes'
 
-export type Sql = postgres.Sql<Record<string, unknown>>
+/** Os tipos registrados em `conectar`: os do Postgres que viram número ou texto no JS. */
+type Tipos = { int8: number; numeric: number; dia: string }
+
+/** A conexão ou uma transação: quem recebe um `Sql` funciona com as duas. */
+export interface Sql extends postgres.ISql<Tipos> {
+  begin: postgres.TransactionSql<Tipos>['begin']
+}
 
 let conexao: Sql | null = null
 let pronto: Promise<void> | null = null
@@ -55,7 +61,7 @@ function conectar(): Sql {
       // `date` como texto AAAA-MM-DD, sem virar meia-noite UTC.
       dia: { to: 1082, from: [1082], serialize: (x: string) => x, parse: (x: string) => x },
     },
-  }) as unknown as Sql)
+  }))
   return conexao
 }
 

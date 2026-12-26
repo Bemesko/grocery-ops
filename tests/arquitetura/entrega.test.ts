@@ -28,9 +28,9 @@ function diferentes(nome: string, lugares: [string, string | undefined][]): Viol
 }
 
 const daImagem = (ts: Textos, nome: string): [string, string | undefined][] =>
-  Object.entries(ts).flatMap(([arquivo, texto]) => {
+  Object.entries(ts).flatMap(([arquivo, texto]): [string, string | undefined][] => {
     const achadas = imagens(arquivo, texto).filter((i) => i.startsWith(`${nome}:`))
-    return achadas.length ? achadas.map((i): [string, string] => [arquivo, i]) : [[arquivo, undefined] as [string, undefined]]
+    return achadas.length ? achadas.map((i) => [arquivo, i]) : [[arquivo, undefined]]
   })
 
 function versoes(ts: Textos): Violacao[] {

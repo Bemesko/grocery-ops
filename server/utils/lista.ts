@@ -3,33 +3,32 @@ import type { Sql } from './db'
 
 /** A lista aberta, com a estimativa de cada linha por mercado. */
 export async function montarLista(sql: Sql): Promise<RespostaLista> {
-  const itens = await sql`
+  const itens = await sql<Omit<ListaItem, 'estimativas' | 'porConteudo'>[]>`
     select li.id, li.item_id, i.nome, i.categoria_id, i.unidade, li.quantidade, li.prioritario,
       li.nesta_ida, li.criado_em, li.origem, li.variante
     from lista_item li join item i on i.id = li.item_id
     where li.status = 'aberto'
     order by li.prioritario desc, i.nome
   `
-  const mercados = (await sql`select id, nome from mercado order by nome`) as unknown as Mercado[]
+  const mercados = await sql<Mercado[]>`select id, nome from mercado order by nome`
   const refs = referenciasPorItem(await referencias(sql))
   const quantidades = await ultimasQuantidades(sql)
   const habituais = await embalagensHabituais(sql)
-  const [atual] = await sql`
+  const [atual] = await sql<NonNullable<RespostaLista['compraAtual']>[]>`
     select c.id, c.mercado_id, m.nome as mercado
     from compra c join mercado m on m.id = c.mercado_id where c.status = 'em_andamento'
   `
   return {
     itens: itens.map((li) => {
-      const itemId = li.itemId as number
-      const qtd = quantidadeEstimada(li.quantidade as string | null, quantidades.get(itemId))
+      const qtd = quantidadeEstimada(li.quantidade, quantidades.get(li.itemId))
       return {
-        ...(li as unknown as ListaItem),
-        ...estimarPorMercado(refs.get(itemId) ?? [], qtd, habituais.get(itemId) ?? null),
+        ...li,
+        ...estimarPorMercado(refs.get(li.itemId) ?? [], qtd, habituais.get(li.itemId) ?? null),
       }
     }),
     mercados,
     budget: await baseBudget(sql),
-    compraAtual: (atual as unknown as RespostaLista['compraAtual']) ?? null,
+    compraAtual: atual ?? null,
   }
 }
 

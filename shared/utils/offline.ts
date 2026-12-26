@@ -312,7 +312,8 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
       if (!daCompra(op)) return
       const item = resolverItem(op)
       if (!item) return
-      const d = op.corpo as unknown as DadosLinha
+      const d = op.corpo as DadosLinha | undefined
+      if (!d) return
       item.unidade = d.unidade
       if (d.unidade === 'un') item.embalagem ??= d.embalagem
       const naLista = lista.some((l) => l.itemId === item.id) && !linhas.some((l) => l.itemId === item.id && l.daLista)
@@ -330,7 +331,8 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
     },
     'compra.corrigir': (op) => {
       const l = daCompra(op) ? linhas.find((x) => x.id === idDe(op.alvo)) : undefined
-      if (l) preencher(l, op.corpo as unknown as DadosLinha)
+      const d = op.corpo as DadosLinha | undefined
+      if (l && d) preencher(l, d)
     },
     'compra.tirar': (op) => {
       if (daCompra(op)) linhas = linhas.filter((l) => l.id !== idDe(op.alvo))

@@ -56,12 +56,17 @@ export async function nomesDosMercados(sql: Sql): Promise<Map<number, string>> {
   return new Map(linhas.map((l) => [l.id as number, l.nome as string]))
 }
 
+interface LinhaDaCompra extends Omit<CompraItem, 'embalagem' | 'variacao'> {
+  embalagemQtd: number | null
+  embalagemUnidade: string | null
+}
+
 /** Itens de uma compra, com a variação de preço em relação às compras anteriores a ela. */
 export async function itensDaCompra(
   sql: Sql,
   compra: { id: number; mercadoId: number; finalizadaEm: Date | null },
 ): Promise<CompraItem[]> {
-  const linhas = await sql`
+  const linhas = await sql<LinhaDaCompra[]>`
     select ci.id, ci.item_id, i.nome, i.categoria_id, ci.unidade, ci.quantidade,
       ci.preco_unitario_centavos as preco_unitario, ci.preco_cheio_centavos as preco_cheio,
       ci.variante, ci.embalagem_qtd, ci.embalagem_unidade, ci.da_lista, ci.total_centavos as total,
@@ -75,15 +80,15 @@ export async function itensDaCompra(
   return linhas.map(({ embalagemQtd, embalagemUnidade, ...l }) => {
     const embalagem = embalagemDe(embalagemQtd, embalagemUnidade)
     return {
-      ...(l as unknown as CompraItem),
+      ...l,
       embalagem,
       variacao: variacaoDePreco(
-        refs.get(l.itemId as number) ?? [],
+        refs.get(l.itemId) ?? [],
         nomes,
         compra.mercadoId,
-        l.precoUnitario as number,
+        l.precoUnitario,
         embalagem,
-        l.variante as string | null,
+        l.variante,
       ),
     }
   })

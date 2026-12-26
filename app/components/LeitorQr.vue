@@ -47,7 +47,7 @@ interface DetectorNativo {
 async function criarDetector(): Promise<Detectar> {
   const Nativo = (globalThis as { BarcodeDetector?: { new (o: object): DetectorNativo; getSupportedFormats(): Promise<string[]> } })
     .BarcodeDetector
-  if (Nativo && (await Nativo.getSupportedFormats().catch(() => [])).includes('qr_code')) {
+  if (Nativo && (await Nativo.getSupportedFormats().catch((): string[] => [])).includes('qr_code')) {
     const detector = new Nativo({ formats: ['qr_code'] })
     return async (fonte) => (await detector.detect(fonte))[0]?.rawValue ?? null
   }

@@ -4,7 +4,7 @@ import * as fc from 'fast-check'
 import { evolucaoSemanas, planoDasSemanas, planoDoMes, saldoDaSemana, type BaseBudget } from '../../shared/utils/budget.ts'
 import { semanasDoCiclo, somarDias, ultimoDiaDoMes } from '../../shared/utils/datas.ts'
 import type { Entrada, RecargaMensal } from '../../shared/utils/recargas.ts'
-import { reservaDoMes, restanteDaReserva } from '../../shared/utils/reserva.ts'
+import { reservaDoMes, restanteDaReserva, type ReservaMensal } from '../../shared/utils/reserva.ts'
 
 /** Execuções por propriedade. Para procurar mais fundo: FC_NUM_RUNS=5000 make unit. */
 export const execucoes = (padrao: number) => ({ numRuns: Number(process.env.FC_NUM_RUNS) || padrao })
@@ -42,7 +42,7 @@ export const cenario = fc.tuple(mes, diaPreferido).chain(([m, p]) =>
     extras: extrasDo(m),
     /** Reserva das marmitas: nenhuma, ou uma em vigor desde antes ou a partir deste mês. */
     reservas: fc.oneof(
-      fc.constant([]),
+      fc.constant<ReservaMensal[]>([]),
       fc.record({ mes: fc.constantFrom('2025-12', m), valor: centavos(200_000) }).map((r) => [r]),
     ),
     /** Já pago em marmitas neste mês. */

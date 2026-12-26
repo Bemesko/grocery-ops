@@ -1,4 +1,20 @@
+import type { Unidade } from '../../../shared/types/api'
 import type { Reduflacao } from '../../../shared/utils/embalagem'
+
+interface CompraDoItem {
+  compraId: number
+  data: string
+  mercadoId: number
+  mercado: string
+  unidade: Unidade
+  quantidade: number
+  precoUnitario: number
+  precoCheio: number | null
+  variante: string | null
+  embalagemQtd: number | null
+  embalagemUnidade: string | null
+  total: number
+}
 
 // Detalhe do item: último preço em cada mercado e as últimas compras.
 export default defineEventHandler(async (event) => {
@@ -9,7 +25,7 @@ export default defineEventHandler(async (event) => {
     from item i join categoria c on c.id = i.categoria_id where i.id = ${id}
   `
   if (!item) erro(404, 'Item não encontrado')
-  const compras = await sql`
+  const compras = await sql<CompraDoItem[]>`
     select c.id as compra_id, c.data, m.id as mercado_id, m.nome as mercado, ci.unidade, ci.quantidade,
       ci.preco_unitario_centavos as preco_unitario, ci.preco_cheio_centavos as preco_cheio,
       ci.variante, ci.embalagem_qtd, ci.embalagem_unidade, ci.total_centavos as total
@@ -24,7 +40,7 @@ export default defineEventHandler(async (event) => {
     return {
       ...c,
       embalagem,
-      precoBase: embalagem ? precoBase(c.precoUnitario as number, embalagem) : null,
+      precoBase: embalagem ? precoBase(c.precoUnitario, embalagem) : null,
       reduflacao: null as Reduflacao | null,
     }
   })
@@ -32,13 +48,13 @@ export default defineEventHandler(async (event) => {
     const anterior = linhas.slice(i + 1).find((x) => x.mercadoId === linhas[i]!.mercadoId)
     if (anterior) {
       linhas[i]!.reduflacao = detectarReduflacao(
-        { preco: anterior.precoUnitario as number, embalagem: anterior.embalagem },
-        { preco: linhas[i]!.precoUnitario as number, embalagem: linhas[i]!.embalagem },
+        { preco: anterior.precoUnitario, embalagem: anterior.embalagem },
+        { preco: linhas[i]!.precoUnitario, embalagem: linhas[i]!.embalagem },
       )
     }
   }
   const porMercado = new Map<number, (typeof linhas)[number]>()
-  for (const c of linhas) if (!porMercado.has(c.mercadoId as number)) porMercado.set(c.mercadoId as number, c)
+  for (const c of linhas) if (!porMercado.has(c.mercadoId)) porMercado.set(c.mercadoId, c)
   const { embalagemQtd, embalagemUnidade, ...dados } = item
   const aliases = await sql`select alias from item_alias where item_id = ${id} order by alias`
   const [uso] = await sql`select count(distinct compra_id)::int8 as n from compra_item where item_id = ${id}`
