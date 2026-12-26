@@ -1,0 +1,17 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["shared/utils/**/*.ts", "server/utils/csv.ts", "server/utils/paginaNfce.ts"],
+  "testRunner": "tap",
+  "plugins": ["@stryker-mutator/tap-runner"],
+  "tap": { "testFiles": ["tests/*.test.ts", "tests/propriedades/*.test.ts"] },
+  "coverageAnalysis": "perTest",
+  "ignorePatterns": [".cache", ".data", ".nuxt", ".output", "app", "deploy", "public", "tests/e2e-app", "tests/integracao"],
+  "incrementalFile": ".cache/mutacao/incremental.json",
+  "tempDirName": ".cache/mutacao/tmp",
+  "reporters": ["clear-text", "json", "html"],
+  "jsonReporter": { "fileName": ".cache/mutacao/relatorio.json" },
+  "htmlReporter": { "fileName": ".cache/mutacao/relatorio.html" },
+  "clearTextReporter": { "logTests": false, "reportTests": false, "reportMutants": false },
+  "allowEmpty": true,
+  "disableTypeChecks": true
+}

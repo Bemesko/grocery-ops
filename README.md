@@ -50,6 +50,7 @@ O service worker só é gerado no build de produção. Para testar a instalaçã
 | Tipos | `make tipos` | todo PR (`lint`) | tipos do app, do servidor e dos testes; contrato `zod` igual aos tipos do front; e regras que dependem de tipo: promessa sem `await`, `$fetch` com outro nome e texto livre no log ([tests/tipos](tests/tipos)) |
 | Propriedades | `make unit` | todo PR (`lint`) | leis da especificação valem para entradas sorteadas, em todos os módulos de `shared/utils`; `FC_NUM_RUNS=5000` procura mais fundo |
 | Comparação com a release | `make unit` | todo PR (`lint`) | cada função de `shared/utils` dá o mesmo resultado que na última release, com entradas sorteadas; mudança de propósito é declarada em [tests/release/mudancas.ts](tests/release/mudancas.ts) |
+| Mutação | `make mutacao` (`BASE=origin/main`: só o que mudou) | todo PR (`mutacao`) e completa toda segunda | os próprios testes: estraga uma regra por vez e cobra que algum teste falhe; nota mínima por arquivo em [tests/mutacao/notas.json](tests/mutacao/notas.json) |
 | Integração e contrato | `make integracao` | PRs e `main` (job `app`) | API real + Postgres; contrato das respostas com o front ([shared/contratos/api.ts](shared/contratos/api.ts), `zod`) e com o Home Assistant e a SEFAZ falsos |
 | Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, sem conexão, nota fiscal, gastos e ajustes |
 | Cluster | job `plataforma` do CI | PRs e `main` | contrato de `deploy/base` e, num k3s, `/healthz`, `/readyz`, banco e telemetria |

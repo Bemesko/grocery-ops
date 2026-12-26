@@ -6,8 +6,14 @@ import { semanasDoCiclo, somarDias, ultimoDiaDoMes } from '../../shared/utils/da
 import type { Entrada, RecargaMensal } from '../../shared/utils/recargas.ts'
 import { reservaDoMes, restanteDaReserva, type ReservaMensal } from '../../shared/utils/reserva.ts'
 
-/** Execuções por propriedade. Para procurar mais fundo: FC_NUM_RUNS=5000 make unit. */
-export const execucoes = (padrao: number) => ({ numRuns: Number(process.env.FC_NUM_RUNS) || padrao })
+/**
+ * Execuções por propriedade. Para procurar mais fundo: FC_NUM_RUNS=5000 make unit. `FC_SEED` fixa os
+ * sorteios (o teste de mutação usa, para a nota não oscilar).
+ */
+export const execucoes = (padrao: number) => ({
+  numRuns: Number(process.env.FC_NUM_RUNS) || padrao,
+  ...(process.env.FC_SEED ? { seed: Number(process.env.FC_SEED) } : {}),
+})
 
 export const centavos = (max = 300_000) => fc.integer({ min: 1, max })
 export const diaPreferido = fc.integer({ min: 0, max: 6 })

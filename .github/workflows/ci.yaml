@@ -70,6 +70,28 @@ jobs:
             tests/e2e-app/resultados
           retention-days: 7
 
+  # Teste de mutação só do que o PR mudou. A rodada completa é semanal (mutacao.yaml).
+  mutacao:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # compara com a base do PR
+      - name: Algum teste percebe cada regra estragada? (make mutacao)
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: make mutacao BASE="$BASE"
+      - name: Relatório da mutação
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutacao
+          path: .cache/mutacao/relatorio.html
+          include-hidden-files: true
+          retention-days: 7
+
   # O workflow compartilhado do homelab (docs/adr/033 de lá): deploy/base segue o contrato da plataforma e,
   # num k3s com um Postgres e um coletor, o app fica Available, /healthz e /readyz respondem, /readyz
   # acompanha o banco, a API lê o seed das migrações e a telemetria chega.
@@ -83,3 +105,24 @@ jobs:
       telemetry-expect: |
         GET /api/categorias
         SELECT categoria
+
+  # O único check pensado para ser obrigatório na main: um job pulado não pode travar o PR.
+  ci-ok:
+    if: always()
+    needs: [lint, app, mutacao, plataforma]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Todos os jobs passaram ou foram pulados
+        env:
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "resultados: ${RESULTADOS}"
+          for r in ${RESULTADOS}; do
+            case "${r}" in
+              success | skipped) ;;
+              *)
+                echo "ERRO: um job terminou como '${r}'" >&2
+                exit 1
+                ;;
+            esac
+          done
