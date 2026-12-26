@@ -7,6 +7,7 @@ import * as fc from 'fast-check'
 import { projetarBudget } from '../../shared/utils/budget.ts'
 import { semanasDoCiclo, somarDias, ultimoDiaDoMes } from '../../shared/utils/datas.ts'
 import { orcamentoDaSemana, simularSemanas, somarEntradas } from '../../shared/utils/recargas.ts'
+import { reservaDoMes, restanteDaReserva } from '../../shared/utils/reserva.ts'
 import { cenario, diaPreferido, execucoes, mes, montar } from '../apoio/geradores.ts'
 
 const perto = (a: number, b: number) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a), Math.abs(b))
@@ -71,5 +72,25 @@ describe('plano do mês', () => {
       }),
       execucoes(200),
     )
+  })
+
+  // "Semana a semana (Gastos)": ajustar o saldo depois não muda as semanas que já terminaram.
+  it('um ajuste de hoje muda só a semana atual e as futuras', async () => {
+    let comPassada = 0
+    await fc.assert(
+      fc.property(cenario, fc.integer({ min: 0, max: 500_000 }), (c, ajustado) => {
+        const antes = montar(c).evolucao
+        const passadas = antes.filter((s) => s.situacao === 'passada')
+        if (passadas.length) comPassada++
+        const visto = c.saldo - restanteDaReserva(reservaDoMes(c.reservas, c.mes), c.pago)
+        const vistos = new Map(passadas.map((s) => [s.segunda, visto]))
+        const depois = montar({ ...c, saldo: ajustado }, vistos).evolucao
+        assert.deepEqual(depois.filter((s) => s.situacao === 'passada'), passadas)
+        const semVistos = montar({ ...c, saldo: ajustado }).evolucao
+        assert.deepEqual(depois.slice(passadas.length), semVistos.slice(passadas.length))
+      }),
+      execucoes(200),
+    )
+    assert.ok(comPassada > 0)
   })
 })

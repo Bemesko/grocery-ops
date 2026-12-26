@@ -167,10 +167,12 @@ export function saldoDaSemana(saldo: number, gastoDali: number, plano: SemanaPla
 /**
  * Budget × gasto de cada semana de um mês. O saldo no início de cada semana é reconstruído
  * de trás para frente: `saldoFim` (saldo depois de todas as compras do mês até agora) mais o
- * que foi gasto da semana em diante, menos as recargas que contam depois dela. Assim o mês
- * passado é visto com o saldo corrigido pelos ajustes, e a semana atual bate com o cabeçalho
- * da lista. Uma semana passada só conhece as recargas mensais cadastradas até ela, e espera para
- * os meses seguintes a reserva que valia no mês dela.
+ * que foi gasto da semana em diante, menos as recargas que contam depois dela. Assim a semana
+ * atual bate com o cabeçalho da lista. Uma semana passada só conhece as recargas mensais
+ * cadastradas até ela, e espera para os meses seguintes a reserva que valia no mês dela.
+ *
+ * `saldosVistos`: por semana passada (segunda-feira), o `saldoFim` contado do ajuste que valia
+ * nela. Sem isso, o dinheiro de um ajuste posterior apareceria em semanas que não o tinham.
  */
 export function evolucaoSemanas(
   semanas: SemanaBudget[],
@@ -178,6 +180,7 @@ export function evolucaoSemanas(
   saldoFim: number | null,
   hoje: string,
   { depois, mensais, entradas, reservas = [] }: PlanoRecargas = { depois: [], mensais: [], entradas: [] },
+  saldosVistos: Map<string, number> = new Map(),
 ): SemanaEvolucao[] {
   const situacao = (s: { inicio: string; fim: string }) =>
     s.fim < hoje ? 'passada' : s.inicio > hoje ? 'futura' : 'atual'
@@ -206,8 +209,10 @@ export function evolucaoSemanas(
     gastoDali += gasto
     let budget: number | null = null
     if (saldoFim !== null) {
-      const seguintes = situacao(s) === 'passada' ? vistasDe(i) : plano.slice(i + 1)
-      const saldo = saldoDaSemana(saldoFim, gastoDali, plano, entradas, i, ate)
+      const passada = situacao(s) === 'passada'
+      const seguintes = passada ? vistasDe(i) : plano.slice(i + 1)
+      const visto = passada ? (saldosVistos.get(s.segunda) ?? saldoFim) : saldoFim
+      const saldo = saldoDaSemana(visto, gastoDali, plano, entradas, i, ate)
       budget = Math.round(orcamentoNoPlano(saldo, idaDa(s), seguintes))
     }
     const recargas = plano[i]!.entradas.filter((e) => !e.reserva)

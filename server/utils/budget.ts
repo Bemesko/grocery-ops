@@ -87,11 +87,28 @@ export async function baseBudget(sql: Sql, hoje = hojeSP()): Promise<BaseBudget>
   }
 }
 
+interface Ajuste {
+  em: Date
+  saldoCentavos: number
+}
+
+/** Saldo no fim do que já foi gasto até o dia `fim`, contado de um ajuste. `ate`: último dia das recargas e marmitas. */
+async function saldoDesde(sql: Sql, ajuste: Ajuste, fim: string, ate: string): Promise<number> {
+  const [r] = await sql<{ total: number }[]>`
+    select coalesce(sum(ct.total), 0)::int8 as total
+    from compra c join compra_total ct on ct.compra_id = c.id
+    where c.status = 'finalizada' and c.finalizada_em > ${ajuste.em} and c.data <= ${fim}
+  `
+  const recarregado = await recarregadoDepois(sql, ajuste.em, ate)
+  return ajuste.saldoCentavos + recarregado - r!.total - (await marmitasDepois(sql, ajuste.em, ate))
+}
+
 /**
  * Budget × gasto de cada semana do ciclo `mes` (AAAA-MM). O saldo vem do último ajuste até o
- * fim do mês, mais as recargas depois dele. Um mês sem ajuste nem recarga mostra só o gasto.
- * `saldo` é o saldo do VR no fim do que já foi gasto no mês (null sem saldo conhecido). A sobra
- * da reserva de um mês encerrado continua guardada nele: ela só vale para o mês seguinte.
+ * fim do mês (nas semanas passadas, até o fim de cada uma), mais as recargas depois dele. Um mês
+ * sem ajuste nem recarga mostra só o gasto. `saldo` é o saldo do VR no fim do que já foi
+ * gasto no mês (null sem saldo conhecido). A sobra da reserva de um mês encerrado continua
+ * guardada nele: ela só vale para o mês seguinte.
  */
 export async function semanasDoMes(sql: Sql, mes: string, hoje = hojeSP()) {
   const semanas = await semanasComAtraso(sql, mes)
@@ -112,26 +129,26 @@ export async function semanasDoMes(sql: Sql, mes: string, hoje = hojeSP()) {
   const comRecarga =
     plano.mensais.some((r) => r.desde <= fim && (r.ate === null || r.ate >= inicio)) ||
     plano.entradas.some((e) => e.recarga === null && !e.reserva && e.dia <= fim)
-  const [ajuste] = await sql`
+  const ajustes = await sql<Ajuste[]>`
     select em, saldo_centavos from saldo_ajuste
     where em < ${inicioDoDiaSP(somarDias(fim, 1))}
-    order by em desc, id desc limit 1
+    order by em desc, id desc
   `
-  let saldoFim: number | null = null
-  if (ajuste && (comRecarga || (ajuste.em as Date) >= inicioDoDiaSP(inicio))) {
-    const [r] = await sql`
-      select coalesce(sum(ct.total), 0)::int8 as total
-      from compra c join compra_total ct on ct.compra_id = c.id
-      where c.status = 'finalizada' and c.finalizada_em > ${ajuste.em as Date} and c.data <= ${fim}
-    `
-    const ate = fim < hoje ? fim : hoje
-    const recarregado = await recarregadoDepois(sql, ajuste.em as Date, ate)
-    const marmitas = await marmitasDepois(sql, ajuste.em as Date, ate)
-    saldoFim = (ajuste.saldoCentavos as number) + recarregado - (r!.total as number) - marmitas
-  }
+  // Um ajuste de antes do mês só serve se alguma recarga explica o saldo dele até aqui.
+  const validos = comRecarga ? [...ajustes] : ajustes.filter((a) => a.em >= inicioDoDiaSP(inicio))
+  const ate = fim < hoje ? fim : hoje
+  const saldoFim = validos[0] ? await saldoDesde(sql, validos[0], fim, ate) : null
   const reservado = restanteDaReserva(reservaDoMes(plano.reservas!, mes), await marmitasDoMes(sql, mes))
   const livre = saldoFim === null ? null : saldoFim - reservado
-  return { semanas: evolucaoSemanas(semanas, gastoPorSemana, livre, hoje, plano), saldo: saldoFim }
+  // Cada semana passada parte do último ajuste feito até o fim dela; as de antes do primeiro
+  // ajuste, dele. O dinheiro informado depois não entra em semana que não o tinha.
+  const saldosVistos = new Map<string, number>()
+  for (const s of semanas) {
+    if (s.fim >= hoje) continue
+    const visto = validos.find((a) => a.em < inicioDoDiaSP(somarDias(s.fim, 1))) ?? validos.at(-1)
+    if (visto) saldosVistos.set(s.segunda, (await saldoDesde(sql, visto, fim, ate)) - reservado)
+  }
+  return { semanas: evolucaoSemanas(semanas, gastoPorSemana, livre, hoje, plano, saldosVistos), saldo: saldoFim }
 }
 
 /**
