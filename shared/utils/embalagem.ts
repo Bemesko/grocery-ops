@@ -98,9 +98,11 @@ export function detectarReduflacao(
 ): Reduflacao | null {
   const de = anterior.embalagem
   const para = atual.embalagem
-  if (!de || !para || !mesmaBase(de, para) || anterior.preco <= 0) return null
+  if (!de || !para || !mesmaBase(de, para)) return null
   if (conteudoBase(para) >= conteudoBase(de)) return null
   const antes = precoBase(anterior.preco, de)
+  // Preço zero, ou de menos de meio centavo por kg/L/un: não há porcentagem.
+  if (antes === 0) return null
   const depois = precoBase(atual.preco, para)
   const percentual = (depois - antes) / antes
   return percentual >= 0.01 ? { de, para, percentual } : null

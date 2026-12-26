@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Compra, CompraItem, ItemResumo, ListaItem } from '../shared/types/api.ts'
-import { aoRecusar, comEncerradas, projetar, type Foto, type Operacao, type TipoOperacao } from '../shared/utils/offline.ts'
+import { aoRecusar, comEncerradas, mudamItens, projetar, type Foto, type Operacao, type TipoOperacao } from '../shared/utils/offline.ts'
 
 const budget = {
   configurado: true, saldo: 50_000, gastoPeriodo: 0, saldoInicioPeriodo: 50_000, semana: '2026-12-21', inicio: '2026-12-23',
@@ -200,7 +200,7 @@ describe('projetar: o carrinho', () => {
   const COMPRA: Compra = { id: 50, mercadoId: 7, mercado: 'A', status: 'em_andamento', data: '2026-12-24', origem: 'app', totalNota: null, total: 0, totalItens: 0 }
   const noCarrinho = (id: number, itemId: number, extra: Partial<CompraItem> = {}): CompraItem => ({
     id, itemId, nome: `c${itemId}`, categoriaId: 1, unidade: 'un', quantidade: 1, precoUnitario: 300, precoCheio: null, variante: null, embalagem: null,
-    daLista: true, total: 300, precoPendente: false, unidades: null, variacao: null, ...extra,
+    daLista: true, listaItemId: null, total: 300, precoPendente: false, unidades: null, variacao: null, ...extra,
   })
   const pendente = (l: ListaItem, estimativa: number | null) => ({
     listaItemId: l.id, itemId: l.itemId, nome: l.nome, categoriaId: 1, unidade: l.unidade, quantidade: l.quantidade, variante: null,
@@ -261,11 +261,11 @@ describe('projetar: o carrinho', () => {
       op('compra.tirar', { compra: 51, alvo: 60 }), op('compra.finalizar', { compra: 51 }), op('compra.cancelar', { compra: 51 }),
     ]
     const v = projetar(f, deOutra)
-    assert.deepEqual([v.atual.compra, v.atual.itens, v.fechadas], [COMPRA, f.atual.itens, []])
+    assert.deepEqual([v.atual.compra, v.atual.itens, v.fechadas], [{ ...COMPRA, total: 300, totalItens: 300 }, f.atual.itens, []])
     for (const o of deOutra) assert.deepEqual([projetar(foto, [o]).atual, projetar(foto, [{ ...o, compra: undefined }]).fechadas], [foto.atual, []], o.tipo)
   })
   it('finalizar: soma os itens sem nota, guarda só preço informado e tira da lista só o que veio dela', () => {
-    const itensDaCompra = [noCarrinho(60, 1, { quantidade: 4, total: 1200, variante: 'integral' }), noCarrinho(61, 2, { daLista: false, precoPendente: true, total: 50 })]
+    const itensDaCompra = [noCarrinho(60, 1, { listaItemId: 10, quantidade: 4, total: 1200, variante: 'integral' }), noCarrinho(61, 2, { daLista: false, precoPendente: true, total: 50 })]
     const f = { ...emCurso, lista: { ...foto.lista, itens: foto.lista.itens.map((l) => ({ ...l, nestaIda: true })) }, atual: { ...emCurso.atual, itens: itensDaCompra } }
     const v = projetar(f, [naCompra('compra.finalizar', { corpo: { totalNota: null } })])
     assert.deepEqual(v.fechadas, [{ id: 50, mercado: 'A', data: '2026-12-24', total: 1250, itens: 2, foraDaLista: 1, budget: v.lista.budget }])
@@ -294,8 +294,62 @@ describe('projetar: o carrinho', () => {
     const f = { ...emCurso, atual: { ...emCurso.atual, itens: [noCarrinho(60, 1)] } }
     const comecar = op('compra.comecar', { corpo: { mercadoId: 8 } })
     const v = projetar(f, [comecar, op('compra.cancelar', { compra: { op: comecar.id } })])
-    assert.deepEqual([v.atual.compra, v.atual.itens], [COMPRA, f.atual.itens])
+    assert.deepEqual([v.atual.compra, v.atual.itens], [{ ...COMPRA, total: 300, totalItens: 300 }, f.atual.itens])
     const fim = projetar(f, [naCompra('compra.cancelar')])
     assert.deepEqual([fim.atual.compra, fim.atual.itens, fim.lista.compraAtual], [null, [], null])
+  })
+
+  // Daqui para baixo, o que tests/integracao/modelo-offline.test.ts achou de diferente do servidor.
+  it('o total da compra é o da nota ou, sem ela, a soma do carrinho', () => {
+    const total = (totalNota: number | null) => {
+      const c = projetar({ ...emCurso, atual: { ...emCurso.atual, compra: { ...COMPRA, totalNota } } }, [naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(500) } })]).atual.compra!
+      return [c.total, c.totalItens]
+    }
+    assert.deepEqual([total(null), total(650)], [[500, 500], [650, 500]])
+  })
+  it('comprar em kg leva a linha da lista para kg, com a estimativa de kg; só a embalagem nova também a refaz', () => {
+    const emKg = naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(1200, { unidade: 'kg' }) } })
+    const leiteNaLista = (fila: Operacao[]) => {
+      const l = projetar(emCurso, fila).lista.itens.find((x) => x.itemId === 1)!
+      return [l.unidade, l.estimativas]
+    }
+    assert.deepEqual(leiteNaLista([emKg]), ['kg', {}])
+    assert.deepEqual(leiteNaLista([naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(1200) } })]), ['un', {}], 'nada mudou no item: fica a do servidor')
+    assert.deepEqual(leiteNaLista([naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(1200, { embalagem: { qtd: 1, unidade: 'l' } }) } })]), ['un', { 7: 1000 }])
+  })
+  it('mudar a quantidade ao anotar de novo refaz a estimativa dos pendentes', () => {
+    const v = projetar(emCurso, [op('lista.adicionar', { corpo: { itemId: 1, quantidade: '3' } })])
+    assert.deepEqual(v.atual.pendentes.map((p) => [p.nome, p.estimativa]), [['Pão', 888], ['Leite', 1500]])
+  })
+  it('finalizar atualiza a estimativa do que continua na lista', () => {
+    const fila = [naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(600) } }), op('lista.remover', { alvo: 10 }), op('lista.adicionar', { corpo: { itemId: 1 } }), naCompra('compra.finalizar')]
+    assert.deepEqual(projetar(emCurso, fila).lista.itens.map((l) => [l.nome, l.estimativas]), [['Pão', {}], ['Leite', { 7: 600 }]])
+  })
+  it('tirar da lista o que já foi pego e anotar de novo: é outra linha, ainda por pegar', () => {
+    const pega = naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(600) } })
+    const fila = [pega, op('lista.remover', { alvo: 10 }), op('lista.adicionar', { corpo: { itemId: 1 } })]
+    assert.deepEqual(projetar(emCurso, fila).atual.pendentes.map((p) => p.nome), ['Pão', 'Leite'])
+    const v = projetar(emCurso, [...fila, { ...pega, id: 'outra', local: -9000 }])
+    assert.deepEqual([v.atual.pendentes.map((p) => p.nome), v.atual.itens.map((l) => l.daLista)], [['Pão'], [true, true]])
+  })
+  it('a compra que a fila já terminou não volta quando a seguinte termina', () => {
+    const comecar = op('compra.comecar', { corpo: { mercadoId: 8 } })
+    const v = projetar(emCurso, [naCompra('compra.finalizar'), comecar, op('compra.finalizar', { compra: { op: comecar.id } })])
+    assert.deepEqual([v.atual.compra, v.fechadas.length], [null, 2])
+  })
+  it('desfazer "tirar da lista" de um item novo já enviado: a linha volta com o id certo do item', () => {
+    const volta = op('lista.reabrir', { alvo: 40, linha: naLista(-7, -8, 'Pão') })
+    const v = projetar({ ...foto, lista: { ...foto.lista, itens: [] } }, [volta, op('lista.adicionar', { corpo: { itemId: 2 } })])
+    assert.deepEqual(v.lista.itens.map((l) => [l.id, l.itemId]), [[40, 2]])
+    const apagado = op('lista.reabrir', { alvo: 40, linha: naLista(-7, -8, 'Sumiu') })
+    assert.deepEqual(projetar(foto, [apagado]).lista.itens.map((l) => l.nome), ['Pão', 'Leite', 'Sumiu'])
+  })
+  it('mudamItens: só quando muda a unidade ou aparece a primeira embalagem', () => {
+    const pega = (extra: object) => [naCompra('compra.registrar', { corpo: { itemId: 1, ...linha(500, extra) } })]
+    const e = { qtd: 1, unidade: 'l' }
+    assert.deepEqual([mudamItens(emCurso, []), mudamItens(emCurso, pega({})), mudamItens(emCurso, pega({ unidade: 'kg' })), mudamItens(emCurso, pega({ embalagem: e }))], [false, false, true, true])
+    const comEmbalagem = { ...emCurso, catalogo: { ...foto.catalogo, itens: [{ ...leite, embalagem: { qtd: 2, unidade: 'l' as const } }] } }
+    assert.equal(mudamItens(comEmbalagem, pega({ embalagem: e })), false)
+    assert.equal(mudamItens(emCurso, [naCompra('compra.registrar', { compra: { op: 'antiga' }, corpo: { itemId: 1, ...linha(500, { unidade: 'kg' }) } })], { antiga: 50 }), true)
   })
 })

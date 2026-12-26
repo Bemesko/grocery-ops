@@ -52,7 +52,9 @@ describe('embalagem', () => {
         const r = detectarReduflacao({ preco: antes, embalagem: de }, { preco: depois, embalagem: para })
         const comparaveis = baseDe(de.unidade) === baseDe(para.unidade)
         const [a, d] = [precoBase(antes, de), precoBase(depois, para)]
-        assert.equal(r !== null, comparaveis && conteudoBase(para) < conteudoBase(de) && (d - a) / a >= 0.01)
+        // Um preço por conteúdo que arredonda para zero não tem porcentagem.
+        assert.equal(r !== null, comparaveis && a > 0 && conteudoBase(para) < conteudoBase(de) && (d - a) / a >= 0.01)
+        assert.ok(!r || Number.isFinite(r.percentual))
         if (r) achadas++
       }),
       execucoes(500),

@@ -150,6 +150,8 @@ export interface CompraItem {
   variante: string | null
   embalagem: Embalagem | null
   daLista: boolean | null
+  /** A linha da lista que esta atende: a mesma pessoa pode tirar o item da lista e anotar de novo. */
+  listaItemId: number | null
   total: number
   /** Preço ainda não informado (#52): o total usa a estimativa. */
   precoPendente: boolean

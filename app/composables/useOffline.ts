@@ -198,7 +198,7 @@ async function ciclo() {
   try {
     for (;;) {
       const enviar = comEncerradas(fila.value).slice(0, POR_ENVIO)
-      const catalogo = querCatalogo || !foto.value || Date.now() - catalogoEm > CATALOGO_VELHO_MS
+      const catalogo = querCatalogo || !foto.value || Date.now() - catalogoEm > CATALOGO_VELHO_MS || mudamItens(foto.value, enviar, ids.value)
       const r = await pedir(enviar, catalogo)
       if (!r) return
       await receber(enviar, r)

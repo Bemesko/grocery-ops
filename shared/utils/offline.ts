@@ -145,6 +145,15 @@ export function comEncerradas(fila: Operacao[]): Operacao[] {
   return fila.map((o) => (o.tipo === 'compra.comecar' && terminadas.has(o.id) ? { ...o, encerrada: true } : o))
 }
 
+/**
+ * As operações mudam a unidade ou a embalagem habitual de algum item? Então o envio pede o catálogo:
+ * sem ele, a tela voltaria para o item antigo quando a fila esvazia.
+ */
+export function mudamItens(foto: Foto, ops: Operacao[], ids: Record<string, number> = {}): boolean {
+  const { itens } = projetar(foto, ops, ids)
+  return foto.catalogo.itens.some((antes, i) => antes.unidade !== itens[i]!.unidade || (!antes.embalagem && itens[i]!.embalagem))
+}
+
 const porPrioridadeENome = (a: { prioritario: boolean; nome: string }, b: { prioritario: boolean; nome: string }) =>
   Number(b.prioritario) - Number(a.prioritario) || a.nome.localeCompare(b.nome, 'pt-BR')
 
@@ -183,15 +192,19 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
   let linhas: CompraItem[] = foto.atual.itens.map((l) => ({ ...l }))
   let budget: BaseBudget = { ...foto.atual.budget }
   const fechadas: CompraFechada[] = []
+  /** Compras que a fila finaliza ou cancela. */
+  const terminadas = new Set<number>()
+
+  function itemPeloNome(nome: string): ItemResumo | undefined {
+    const chave = normalizarNome(nome)
+    return itens.find((i) => normalizarNome(i.nome) === chave) ?? itens.find((i) => i.aliases.some((a) => normalizarNome(a) === chave))
+  }
 
   function resolverItem(op: Operacao): ItemResumo | null {
     const c = op.corpo ?? {}
     if (c.itemId) return itemPorId.get(c.itemId as number) ?? null
     const nome = limparNome(String(c.nome ?? ''))
-    const chave = normalizarNome(nome)
-    const existente =
-      itens.find((i) => normalizarNome(i.nome) === chave) ??
-      itens.find((i) => i.aliases.some((a) => normalizarNome(a) === chave))
+    const existente = itemPeloNome(nome)
     if (existente) return existente
     const novo: ItemResumo = {
       id: op.local - 1,
@@ -214,8 +227,12 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
     const item = itemPorId.get(l.itemId)
     if (!item) return
     const qtd = quantidadeEstimada(l.quantidade, item.ultimaQuantidade?.[item.unidade], item.unidade)
+    l.unidade = item.unidade
     Object.assign(l, estimarPorMercado(referenciasDoItem(item.precos, item.unidade), qtd, item.embalagem))
+    estimadosPeloServidor.delete(l.id)
   }
+  /** A unidade, a embalagem ou o preço do item mudou: a linha dele na lista acompanha. */
+  const reestimarItem = (itemId: number) => lista.filter((l) => l.itemId === itemId).forEach(estimarLinha)
 
   /** Preenche a linha do carrinho como o servidor fará (server/utils/carrinho.ts). */
   function preencher(l: CompraItem, d: DadosLinha) {
@@ -250,7 +267,10 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
       const aberto = lista.find((l) => l.itemId === item.id)
       if (aberto) {
         aberto.nestaIda ||= Boolean(c.nestaIda)
-        if (quantidade) aberto.quantidade = quantidade
+        if (quantidade) {
+          aberto.quantidade = quantidade
+          estimarLinha(aberto)
+        }
         return
       }
       const nova: ListaItem = {
@@ -275,17 +295,20 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
       const l = lista.find((x) => x.id === idDe(op.alvo))
       if (!l) return
       Object.assign(l, op.corpo)
-      if (op.corpo && 'quantidade' in op.corpo) {
-        estimarLinha(l)
-        estimadosPeloServidor.delete(l.id)
-      }
+      if (op.corpo && 'quantidade' in op.corpo) estimarLinha(l)
     },
     'lista.remover': tirarDaLista,
     'lista.comprado': tirarDaLista,
     'lista.reabrir': (op) => {
       const id = idDe(op.alvo)
-      if (op.linha && id !== undefined && !lista.some((l) => l.id === id || l.itemId === op.linha!.itemId)) {
-        lista.push({ ...op.linha, id })
+      if (!op.linha) return
+      // Item criado no celular e já enviado: a linha guardada ainda tem o id provisório dele.
+      const itemId = itemPorId.has(op.linha.itemId) ? op.linha.itemId : (itemPeloNome(op.linha.nome)?.id ?? op.linha.itemId)
+      if (id !== undefined && !lista.some((l) => l.id === id || l.itemId === itemId)) {
+        const volta = { ...op.linha, id, itemId }
+        lista.push(volta)
+        // O item pode ter mudado de unidade ou de preço enquanto a linha estava fora da lista.
+        estimarLinha(volta)
       }
     },
     'lista.selecionar': (op) => {
@@ -315,15 +338,19 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
       if (!item) return
       const d = op.corpo as DadosLinha | undefined
       if (!d) return
+      const primeiraEmbalagem = d.unidade === 'un' && d.embalagem !== null && !item.embalagem
+      const mudou = primeiraEmbalagem || item.unidade !== d.unidade
       item.unidade = d.unidade
-      if (d.unidade === 'un') item.embalagem ??= d.embalagem
-      const naLista = lista.some((l) => l.itemId === item.id) && !linhas.some((l) => l.itemId === item.id && l.daLista)
+      if (primeiraEmbalagem) item.embalagem = d.embalagem
+      if (mudou) reestimarItem(item.id)
+      const naLista = lista.find((l) => l.itemId === item.id && !linhas.some((x) => x.listaItemId === l.id))
       const nova = {
         id: op.local,
         itemId: item.id,
         nome: item.nome,
         categoriaId: item.categoriaId,
-        daLista: naLista,
+        daLista: Boolean(naLista),
+        listaItemId: naLista?.id ?? null,
         precoPendente: false,
         precoUnitario: 0,
       } as CompraItem
@@ -360,9 +387,10 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
         const ref = { preco, quantidade, variante, data, embalagem }
         item.precos = { ...item.precos, [compra.mercadoId]: { ...item.precos[compra.mercadoId], [l.unidade]: ref } }
       }
-      const pegos = new Set(linhas.filter((l) => l.daLista).map((l) => l.itemId))
-      lista = lista.filter((l) => !pegos.has(l.itemId))
+      const pegos = new Set(linhas.map((l) => l.listaItemId))
+      lista = lista.filter((l) => !pegos.has(l.id))
       for (const l of lista) l.nestaIda = false
+      for (const l of linhas) reestimarItem(l.itemId)
       fechadas.push({
         id: compra.id,
         mercado: compra.mercado,
@@ -381,8 +409,9 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
 
   /** Sai da compra; se o servidor tem outra em andamento (do outro celular), ela volta a aparecer. */
   function encerrar() {
+    if (compra) terminadas.add(compra.id)
     const outra = foto.atual.compra
-    const volta = outra && outra.id !== compra?.id ? outra : null
+    const volta = outra && !terminadas.has(outra.id) ? outra : null
     compra = volta && { ...volta }
     linhas = volta ? foto.atual.itens.map((l) => ({ ...l })) : []
   }
@@ -390,12 +419,16 @@ export function projetar(foto: Foto, fila: Operacao[], ids: Record<string, numbe
   for (const op of fila) aplicar[op.tipo](op)
 
   lista.sort(porPrioridadeENome)
-  const noCarrinho = new Set(linhas.filter((l) => l.daLista).map((l) => l.itemId))
+  const noCarrinho = new Set(linhas.map((l) => l.listaItemId))
   const emCurso = compra as Compra | null
+  if (emCurso) {
+    emCurso.totalItens = linhas.reduce((s, l) => s + l.total, 0)
+    emCurso.total = emCurso.totalNota ?? emCurso.totalItens
+  }
   const pendentes: PendenteMercado[] = !emCurso
     ? []
     : lista
-        .filter((l) => !noCarrinho.has(l.itemId))
+        .filter((l) => !noCarrinho.has(l.id))
         .map((l) => {
           const item = itemPorId.get(l.itemId)
           const doServidor = estimadosPeloServidor.get(l.id)

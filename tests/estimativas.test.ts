@@ -1,6 +1,7 @@
 // Estimativas e variação de preço (docs/produto-v1.md, "Estimativas" e "↑↓ do preço").
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { detectarReduflacao } from '../shared/utils/embalagem.ts'
 import { compararMercados } from '../shared/utils/comparacao.ts'
 import {
   estimarNoMercado, estimarPorMercado, naUnidade, quantidadeEstimada, referenciaPara, referenciasDoItem, variacaoDePreco, type ReferenciaMercado,
@@ -69,6 +70,11 @@ describe('↑↓ do preço', () => {
     assert.deepEqual(variacaoDePreco(refs, NOMES, 7, 500), { anterior: 400, percentual: 0.25, outroMercado: null, ...base })
     assert.deepEqual(variacaoDePreco([refs[1]!], NOMES, 7, 300), { anterior: 600, percentual: -0.5, outroMercado: 'Bairro', ...base })
     assert.deepEqual([variacaoDePreco([], NOMES, 7, 500), variacaoDePreco([ref(7, 0, '2026-12-01')], NOMES, 7, 500)], [null, null])
+  })
+  it('preço por kg que arredonda para zero: sem porcentagem (seria infinita)', () => {
+    const refs = [ref(7, 1, '2026-12-01', { embalagem: g(3000) })]
+    assert.equal(variacaoDePreco(refs, NOMES, 7, 500, g(1000)), null)
+    assert.equal(detectarReduflacao({ preco: 1, embalagem: g(3000) }, { preco: 500, embalagem: g(1000) }), null)
   })
   it('embalagem que encolheu: compara por kg e aponta a reduflação, a não ser de outra marca', () => {
     const refs = [ref(7, 1000, '2026-12-01', { embalagem: g(1000), variante: 'Marca A' })]
