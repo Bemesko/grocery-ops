@@ -60,7 +60,7 @@ export const cenario = fc.tuple(mes, diaPreferido).chain(([m, p]) =>
 export type Cenario = typeof cenario extends fc.Arbitrary<infer T> ? T : never
 
 /** O que a API monta para o cenário: a base do cabeçalho da Lista e as semanas de Gastos. */
-export function montar(c: Cenario) {
+export function montar(c: Cenario, saldosVistos?: Map<string, number>) {
   const semanas = semanasDoCiclo(c.mes, c.p, c.idaAtrasada)
   const plano = planoDoMes(c.mes, c.p, c)
   const gastos = new Map(semanas.flatMap((s, i) => (s.inicio <= c.hoje ? [[s.segunda, c.gastos[i] ?? 0] as const] : [])))
@@ -82,5 +82,5 @@ export function montar(c: Cenario) {
     diaPreferido: s.diaPreferido,
     proximas: semanasPlano.slice(i + 1),
   }
-  return { base, evolucao: evolucaoSemanas(semanas, gastos, livre, c.hoje, plano), plano: semanasPlano }
+  return { base, evolucao: evolucaoSemanas(semanas, gastos, livre, c.hoje, plano, saldosVistos), plano: semanasPlano }
 }

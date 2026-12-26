@@ -66,6 +66,27 @@ describe('saldo e orçamento', () => {
     assert.equal(conforme(contrato.saldo, await api.get('/api/saldo')).budget.saldo, 80_000 - 12_000)
   })
 
+  it('ajuste no fim do mês não muda o orçamento das semanas que já tinham terminado', async () => {
+    const mes = somarDias(`${hojeSP().slice(0, 7)}-01`, -1).slice(0, 7)
+    const ler = async () => conforme(contrato.gastos, await api.get(`/api/gastos?periodo=${mes}`))
+    await api.post('/api/saldo', { saldo: 80_000, dia: `${mes}-03` })
+    const id = await compraFinalizada(12_000)
+    await api.patch(`/api/compras/${id}`, { data: `${mes}-10` })
+    const antes = await ler()
+    // Recarga que não foi cadastrada: só o ajuste do dia 26 traz o dinheiro dela.
+    await api.post('/api/saldo', { saldo: 268_000, dia: `${mes}-26` })
+    const depois = await ler()
+    const ate = antes.semanas!.filter((s) => s.fim < `${mes}-26`)
+    assert.ok(ate.length >= 3)
+    // Inclui a primeira semana, que pode ter terminado antes do primeiro ajuste.
+    assert.deepEqual(depois.semanas!.slice(0, ate.length), ate)
+    assert.ok(depois.semanas!.at(-1)!.budget! > antes.semanas!.at(-1)!.budget!)
+    assert.equal(depois.saldo, 268_000)
+    // Corrigir o passado continua possível, com a data dele.
+    await api.post('/api/saldo', { saldo: 100_000, dia: `${mes}-04` })
+    assert.ok((await ler()).semanas![1]!.budget! > antes.semanas![1]!.budget!)
+  })
+
   it('saldo com data: dia de hoje vale agora; futuro e inválido são recusados', async () => {
     const hoje = hojeSP()
     assert.equal((await api.post('/api/saldo', { saldo: 1_000, dia: somarDias(hoje, 1) })).status, 400)

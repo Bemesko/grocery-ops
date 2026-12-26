@@ -160,6 +160,21 @@ describe('evolucaoSemanas', () => {
     )
   })
 
+  it('ajuste para mais no fim do mês não leva o dinheiro novo às semanas passadas', () => {
+    // 1.200 no início; 300 e 240 gastos; na semana de 23/11 (hoje) o ajuste somou 1.000 ao saldo de 660
+    const gastos = new Map([
+      ['2026-11-09', 300_00],
+      ['2026-11-16', 240_00],
+    ])
+    const vistos = new Map([
+      ['2026-11-09', 660_00],
+      ['2026-11-16', 660_00],
+      ['2026-11-23', 1_00], // só vale para semana passada
+    ])
+    const e = evolucaoSemanas(semanas, gastos, 1_660_00, '2026-11-18', undefined, vistos)
+    assert.deepEqual(e.map((x) => x.budget), [300_00, 300_00, 830_00, 830_00])
+  })
+
   it('a semana atual guarda o orçamento inteiro: o gasto dela não mexe nas futuras', () => {
     // domingo 8/nov, saldo 660 depois de 135,01 gastos na semana de 9/11: (660 + 135,01) / 4
     const e = evolucaoSemanas(semanas, new Map([['2026-11-09', 135_01]]), 660_00, '2026-11-08')
