@@ -1,6 +1,6 @@
 export default defineEventHandler(async (event) => {
-  const corpo = await readBody(event)
-  const nome = limparNome(texto(corpo?.nome, 'nome', { obrigatorio: true, max: 60 })!)
+  const corpo = await lerCorpo(event)
+  const nome = limparNome(texto(corpo.nome, 'nome', { obrigatorio: true, max: 60 })!)
   const sql = await useDb()
   const [criada] = await sql`
     insert into categoria (nome, ordem)

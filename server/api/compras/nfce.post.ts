@@ -3,7 +3,7 @@
 // resposta pede a escolha (um existente ou um novo com o nome do emitente) e a segunda
 // chamada usa a nota do cache, sem consultar a SEFAZ de novo.
 export default defineEventHandler(async (event) => {
-  const corpo = (await readBody(event)) ?? {}
+  const corpo = await lerCorpo(event)
   const url = urlDaNfce(corpo.url) ?? erro(400, 'Esse link não é de uma NFC-e de SC (sat.sef.sc.gov.br)')
   const mercadoId = inteiro(corpo.mercadoId, 'mercado', { min: 1 })
   const mercadoNovo = texto(corpo.mercadoNovo, 'nome do mercado', { max: 60 })

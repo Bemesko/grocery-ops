@@ -1,8 +1,8 @@
 // Junta vários itens (`origemIds`) em `destinoId` de uma vez (gestão de itens).
 export default defineEventHandler(async (event) => {
-  const corpo = await readBody(event)
-  const destino = inteiro(corpo?.destinoId, 'destinoId', { obrigatorio: true, min: 1 })!
-  const origens = listaDeIds(corpo?.origemIds, 'origemIds').filter((id) => id !== destino)
+  const corpo = await lerCorpo(event)
+  const destino = inteiro(corpo.destinoId, 'destinoId', { obrigatorio: true, min: 1 })!
+  const origens = listaDeIds(corpo.origemIds, 'origemIds').filter((id) => id !== destino)
   if (!origens.length) erro(400, 'Escolha os itens a juntar')
   const sql = await useDb()
   await sql.begin(async (tx) => {

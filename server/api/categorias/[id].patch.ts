@@ -1,7 +1,7 @@
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
-  const corpo = await readBody(event)
-  const nome = texto(corpo?.nome, 'nome', { max: 60 })
+  const corpo = await lerCorpo(event)
+  const nome = texto(corpo.nome, 'nome', { max: 60 })
   const sql = await useDb()
   try {
     const [atualizada] = await sql`

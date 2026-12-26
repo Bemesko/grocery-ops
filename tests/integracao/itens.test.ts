@@ -65,6 +65,14 @@ describe('outros nomes (aliases)', () => {
     assert.equal((await api.post(`/api/itens/${batata.itemId}/aliases`, { alias: 'Macaxeira' })).status, 200)
   })
 
+  it('renomear para o outro nome de outro item é recusado; para o dele mesmo, não', async () => {
+    const aipim = await naLista('Aipim')
+    const batata = await naLista('Batata')
+    await api.post(`/api/itens/${aipim.itemId}/aliases`, { alias: 'Mandioca' })
+    assert.equal((await api.patch(`/api/itens/${batata.itemId}`, { nome: 'mandioca' })).status, 409)
+    assert.equal((await api.patch(`/api/itens/${aipim.itemId}`, { nome: 'Mandioca' })).status, 200)
+  })
+
   it('juntar dois itens guarda o nome do que some como outro nome', async () => {
     const aipim = await naLista('Aipim')
     const mandioca = await naLista('Mandioca')

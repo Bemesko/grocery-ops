@@ -52,6 +52,8 @@ O service worker só é gerado no build de produção. Para testar a instalaçã
 | Comparação com a release | `make unit` | todo PR (`lint`) | cada função de `shared/utils` dá o mesmo resultado que na última release, com entradas sorteadas; mudança de propósito é declarada em [tests/release/mudancas.ts](tests/release/mudancas.ts) |
 | Mutação | `make mutacao` (`BASE=origin/main`: só o que mudou) | todo PR (`mutacao`) e completa toda segunda | os próprios testes: estraga uma regra por vez e cobra que algum teste falhe; nota mínima por arquivo em [tests/mutacao/notas.json](tests/mutacao/notas.json) |
 | Integração e contrato | `make integracao` | PRs e `main` (job `app`) | API real + Postgres; contrato das respostas com o front ([shared/contratos/api.ts](shared/contratos/api.ts), `zod`) e com o Home Assistant e a SEFAZ falsos |
+| Leis do banco | `make integracao` e `make e2e-app` | PRs e `main` (job `app`) | depois de **todo** teste, SQL independente confere o que nunca pode acontecer (ex.: compra cancelada prendendo uma nota) e se Gastos, Compras e saldo contam a mesma história ([tests/apoio/invariantes.ts](tests/apoio/invariantes.ts)) |
+| Fuzz da API | `make integracao` | PRs e `main` (job `app`) | pedidos sorteados em todas as rotas: nunca erro 500, resposta fora do contrato nem lei do banco quebrada; `FC_SEED=1 FC_NUM_RUNS=500` procura mais fundo |
 | Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, sem conexão, nota fiscal, gastos e ajustes |
 | Cluster | job `plataforma` do CI | PRs e `main` | contrato de `deploy/base` e, num k3s, `/healthz`, `/readyz`, banco e telemetria |
 

@@ -6,7 +6,7 @@ import * as fc from 'fast-check'
 import { compararMercados } from '../../shared/utils/comparacao.ts'
 import type { Embalagem } from '../../shared/utils/embalagem.ts'
 import { estimarNoMercado, estimarPorMercado, referenciasDoItem, variacaoDePreco } from '../../shared/utils/estimativas.ts'
-import { embalagem, mercadoId, MERCADOS, precos, quantidade } from '../apoio/geradores-compras.ts'
+import { embalagem, mercadoId, MERCADOS, precos, quantidade, unidade } from '../apoio/geradores-compras.ts'
 import { centavos, execucoes } from '../apoio/geradores.ts'
 
 const NOMES = new Map(MERCADOS.map((m) => [m.id, m.nome]))
@@ -22,10 +22,24 @@ const emGramas = (e: Embalagem | null): Embalagem | null =>
 describe('estimativas', () => {
   it('só há estimativa nos mercados com referência, e em todos eles', async () => {
     await fc.assert(
-      fc.property(precos, quantidade, habitual, (p, qtd, h) => {
-        const { estimativas, porConteudo } = estimarPorMercado(referenciasDoItem(p), qtd, h)
-        assert.deepEqual(Object.keys(estimativas).sort(), Object.keys(p).sort())
-        for (const m of porConteudo) assert.ok(p[m])
+      fc.property(precos, unidade, quantidade, habitual, (p, u, qtd, h) => {
+        const { estimativas, porConteudo } = estimarPorMercado(referenciasDoItem(p, u), qtd, h)
+        assert.deepEqual(Object.keys(estimativas).sort(), Object.keys(p).filter((m) => p[m]![u]).sort())
+        for (const m of porConteudo) assert.ok(p[m]![u])
+      }),
+      execucoes(300),
+    )
+  })
+
+  it('#134: os preços por kg não mudam nada numa conta por unidade, nem o contrário', async () => {
+    await fc.assert(
+      fc.property(precos, unidade, mercadoId, quantidade, habitual, (p, u, m, qtd, h) => {
+        const so = Object.fromEntries(Object.entries(p).map(([k, x]) => [k, { [u]: x[u] }]))
+        const contas = (x: typeof p) => {
+          const refs = referenciasDoItem(x, u)
+          return [estimarPorMercado(refs, qtd, h), estimarNoMercado(refs, m, qtd, h), variacaoDePreco(refs, NOMES, m, 500, h)]
+        }
+        assert.deepEqual(contas(p), contas(so))
       }),
       execucoes(300),
     )
@@ -34,8 +48,8 @@ describe('estimativas', () => {
   it('escrever a embalagem em g ou em kg não muda a estimativa', async () => {
     await fc.assert(
       fc.property(precos, quantidade, embalagem, (p, qtd, h) => {
-        const outros = Object.fromEntries(Object.entries(p).map(([m, r]) => [m, { ...r, embalagem: emGramas(r.embalagem) }]))
-        assert.deepEqual(estimarPorMercado(referenciasDoItem(outros), qtd, emGramas(h)), estimarPorMercado(referenciasDoItem(p), qtd, h))
+        const outros = Object.fromEntries(Object.entries(p).map(([m, r]) => [m, r.un ? { un: { ...r.un, embalagem: emGramas(r.un.embalagem) } } : {}]))
+        assert.deepEqual(estimarPorMercado(referenciasDoItem(outros, 'un'), qtd, emGramas(h)), estimarPorMercado(referenciasDoItem(p, 'un'), qtd, h))
       }),
       execucoes(300),
     )
@@ -43,10 +57,10 @@ describe('estimativas', () => {
 
   it('no mercado com referência, "Faltam" usa o mesmo número do Preparar ida', async () => {
     await fc.assert(
-      fc.property(precos, mercadoId, quantidade, embalagem, (p, m, qtd, h) => {
-        const refs = referenciasDoItem(p)
+      fc.property(precos, unidade, mercadoId, quantidade, embalagem, (p, u, m, qtd, h) => {
+        const refs = referenciasDoItem(p, u)
         const r = estimarNoMercado(refs, m, qtd, h)
-        if (p[m]) assert.deepEqual(r, { estimativa: estimarPorMercado(refs, qtd, h).estimativas[m], estimativaOutroMercado: false })
+        if (p[m]?.[u]) assert.deepEqual(r, { estimativa: estimarPorMercado(refs, qtd, h).estimativas[m], estimativaOutroMercado: false })
         else assert.deepEqual([r.estimativa === null, r.estimativaOutroMercado], [refs.length === 0, refs.length > 0])
       }),
       execucoes(300),
@@ -55,10 +69,10 @@ describe('estimativas', () => {
 
   it('pagar o mesmo de novo não é variação nem reduflação', async () => {
     await fc.assert(
-      fc.property(precos, mercadoId, (p, m) => {
-        const r = p[m]
+      fc.property(precos, unidade, mercadoId, (p, u, m) => {
+        const r = p[m]?.[u]
         if (!r) return
-        const v = variacaoDePreco(referenciasDoItem(p), NOMES, m, r.preco, r.embalagem, r.variante)!
+        const v = variacaoDePreco(referenciasDoItem(p, u), NOMES, m, r.preco, r.embalagem, r.variante)!
         assert.deepEqual([v.percentual, v.outroMercado, v.reduflacao], [0, null, null])
       }),
       execucoes(300),

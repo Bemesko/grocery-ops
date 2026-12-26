@@ -2,8 +2,8 @@
 // achar o item por ele.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
-  const corpo = await readBody(event)
-  const alias = limparNome(texto(corpo?.alias, 'outro nome', { obrigatorio: true, max: 80 })!)
+  const corpo = await lerCorpo(event)
+  const alias = limparNome(texto(corpo.alias, 'outro nome', { obrigatorio: true, max: 80 })!)
   const chave = normalizarNome(alias)
   const sql = await useDb()
   const [item] = await sql`select id from item where id = ${id}`

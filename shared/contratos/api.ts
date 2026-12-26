@@ -8,6 +8,7 @@ const centavos = z.number().int()
 const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const instante = z.union([z.string().datetime({ offset: true }), z.string().datetime()])
 const unidade = z.enum(['un', 'kg'])
+const porUnidade = <S extends z.ZodType>(s: S) => z.object({ un: s.optional(), kg: s.optional() }).strict()
 
 export const embalagem = z.object({ qtd: z.number().positive(), unidade: z.enum(['g', 'kg', 'ml', 'l', 'un']) }).strict()
 
@@ -31,6 +32,18 @@ export const baseBudget = z
   .strict()
 
 export const mercado = z.object({ id: z.number().int(), nome: z.string() }).strict()
+
+export const categoria = z
+  .object({ id: z.number().int(), nome: z.string(), ordem: z.number().int(), itens: z.number().int() })
+  .strict()
+
+export const configuracao = z.object({ diaPreferido: z.number().int().min(0).max(6) }).strict()
+
+export const versao = z.object({ version: z.string() }).strict()
+
+export const importacao = z
+  .object({ id: z.number().int(), arquivo: z.string(), criadaEm: instante, compras: z.number().int(), total: centavos })
+  .strict()
 
 export const listaItem = z
   .object({
@@ -59,13 +72,15 @@ export const respostaLista = z
   })
   .strict()
 
+const reduflacao = z.object({ de: embalagem, para: embalagem, percentual: z.number() }).strict()
+
 const variacao = z
   .object({
     anterior: centavos,
     percentual: z.number(),
     outroMercado: z.string().nullable(),
     porConteudo: z.string().nullable(),
-    reduflacao: z.object({ de: embalagem, para: embalagem, percentual: z.number() }).strict().nullable(),
+    reduflacao: reduflacao.nullable(),
   })
   .strict()
 
@@ -102,6 +117,8 @@ export const compra = z
     totalItens: centavos,
   })
   .strict()
+
+export const compraNoHistorico = compra.omit({ totalItens: true }).extend({ itens: z.number().int() }).strict()
 
 export const respostaCompraAtual = z
   .object({
@@ -190,8 +207,7 @@ const gastoItem = z
     itemId: z.number().int(),
     nome: z.string(),
     total: centavos,
-    quantidade: z.number(),
-    unidade,
+    quantidades: porUnidade(z.number()),
     conteudo: z.object({ qtd: z.number(), base: z.enum(['kg', 'l']) }).strict().nullable(),
   })
   .strict()
@@ -319,8 +335,45 @@ export const itemResumo = z
     compras: z.number().int(),
     aliases: z.array(z.string()),
     embalagem: embalagem.nullable(),
-    ultimaQuantidade: z.number().nullable(),
-    precos: z.record(z.string(), precoReferencia),
+    ultimaQuantidade: porUnidade(z.number()).nullable(),
+    precos: z.record(z.string(), porUnidade(precoReferencia)),
+  })
+  .strict()
+
+const historicoDoItem = z
+  .object({
+    compraId: z.number().int(),
+    data: dia,
+    mercadoId: z.number().int(),
+    mercado: z.string(),
+    unidade,
+    quantidade: z.number().positive(),
+    precoUnitario: centavos,
+    precoCheio: centavos.nullable(),
+    variante: z.string().nullable(),
+    embalagem: embalagem.nullable(),
+    precoBase: centavos.nullable(),
+    reduflacao: reduflacao.nullable(),
+    total: centavos,
+  })
+  .strict()
+
+export const itemDetalhe = z
+  .object({
+    item: z
+      .object({
+        id: z.number().int(),
+        nome: z.string(),
+        categoriaId: z.number().int(),
+        categoria: z.string(),
+        unidade,
+        embalagem: embalagem.nullable(),
+        aliases: z.array(z.string()),
+        emCompras: z.number().int(),
+      })
+      .strict(),
+    ultimoPorMercado: z.array(historicoDoItem),
+    compras: z.array(historicoDoItem),
   })
   .strict()
 
@@ -342,9 +395,7 @@ export const respostaSincronizacao = z
     catalogo: z
       .object({
         itens: z.array(itemResumo),
-        categorias: z.array(
-          z.object({ id: z.number().int(), nome: z.string(), ordem: z.number().int(), itens: z.number().int() }).strict(),
-        ),
+        categorias: z.array(categoria),
         proxima: respostaSugestoes.shape.sugestoes,
         seguinte: respostaSugestoes.shape.sugestoes,
       })

@@ -314,4 +314,16 @@ export const migracoes: { id: string; sql: string }[] = [
       );
     `,
   },
+  {
+    // #131: a compra cancelada não aparece em lugar nenhum, mas prendia a nota (a chave é única) e os
+    // itens. O cancelamento passou a soltar os dois; aqui, as que já estavam canceladas.
+    id: '015_compra_cancelada',
+    sql: /* sql */ `
+      delete from nfce_item where compra_id in (select id from compra where status = 'cancelada');
+      delete from compra_item where compra_id in (select id from compra where status = 'cancelada');
+      update compra set chave_nfce = null, nfce_url = null, nfce_emitente = null, nfce_emitida_em = null,
+        desconto_nota_centavos = null, nfce_conferida_em = null, total_nota_centavos = null
+      where status = 'cancelada';
+    `,
+  },
 ]

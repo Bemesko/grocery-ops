@@ -1,12 +1,20 @@
 // Validação mínima dos corpos de requisição, sem biblioteca.
 import type { Unidade } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
+import type { H3Event } from 'h3'
 
 /** Maior `int` do Postgres: acima dele o banco recusa com erro 500 (#135). */
 export const MAX_INT = 2_147_483_647
 
 export function erro(statusCode: number, message: string, data?: Record<string, unknown>): never {
   throw createError({ statusCode, message, data })
+}
+
+/** O corpo JSON da requisição; sem corpo, um objeto vazio. */
+export async function lerCorpo(event: H3Event): Promise<Record<string, unknown>> {
+  const corpo: unknown = (await readBody(event)) ?? {}
+  if (typeof corpo !== 'object' || Array.isArray(corpo)) erro(400, 'O corpo deve ser um objeto')
+  return corpo as Record<string, unknown>
 }
 
 export function idDaRota(event: Parameters<typeof getRouterParam>[0], nome = 'id'): number {
@@ -21,7 +29,10 @@ export function texto(valor: unknown, campo: string, { obrigatorio = false, max 
     return null
   }
   if (typeof valor !== 'string') erro(400, `${campo} deve ser texto`)
-  const s = valor.replace(/\s+/g, ' ').trim()
+  // Caracteres de controle viram espaço: o Postgres recusa o NUL com erro 500.
+  const s = valor.replace(/[\s\p{Cc}]+/gu, ' ').trim()
+  if (!s && obrigatorio) erro(400, `${campo} é obrigatório`)
+  if (!s) return null
   if (s.length > max) erro(400, `${campo} passa de ${max} caracteres`)
   return s
 }

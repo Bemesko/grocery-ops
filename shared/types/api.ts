@@ -4,6 +4,9 @@ import type { Embalagem, Reduflacao } from '../utils/embalagem'
 
 export type Unidade = 'un' | 'kg'
 
+/** Um valor para cada unidade: por unidade e por kg nunca se somam nem se comparam (#134). */
+export type PorUnidade<T> = Partial<Record<Unidade, T>>
+
 export interface Categoria {
   id: number
   nome: string
@@ -37,9 +40,45 @@ export interface ItemResumo {
   aliases: string[]
   /** Embalagem habitual (opcional): base das estimativas quando os mercados vendem tamanhos diferentes. */
   embalagem: Embalagem | null
-  ultimaQuantidade: number | null
-  /** Último preço por mercado (chave = id do mercado). */
-  precos: Record<string, PrecoReferencia>
+  /** Quantidade da última compra em cada unidade; null = nunca comprado. */
+  ultimaQuantidade: PorUnidade<number> | null
+  /** Último preço por mercado (chave = id do mercado) e unidade. */
+  precos: Record<string, PorUnidade<PrecoReferencia>>
+}
+
+/** Uma compra do item, na tela dele. */
+export interface HistoricoDoItem {
+  compraId: number
+  data: string
+  mercadoId: number
+  mercado: string
+  unidade: Unidade
+  quantidade: number
+  precoUnitario: number
+  precoCheio: number | null
+  variante: string | null
+  embalagem: Embalagem | null
+  /** Preço por kg, L ou un, quando a embalagem é conhecida. */
+  precoBase: number | null
+  /** Contra a compra anterior no mesmo mercado. */
+  reduflacao: Reduflacao | null
+  total: number
+}
+
+export interface ItemDetalhe {
+  item: {
+    id: number
+    nome: string
+    categoriaId: number
+    categoria: string
+    unidade: Unidade
+    embalagem: Embalagem | null
+    aliases: string[]
+    /** Compras com o item: com alguma, ele não pode ser apagado. */
+    emCompras: number
+  }
+  ultimoPorMercado: HistoricoDoItem[]
+  compras: HistoricoDoItem[]
 }
 
 export interface ListaItem {
@@ -149,6 +188,11 @@ export interface Compra {
   totalItens: number
 }
 
+/** Uma linha do histórico de compras. */
+export interface CompraNoHistorico extends Omit<Compra, 'totalItens'> {
+  itens: number
+}
+
 export interface PendenteMercado {
   listaItemId: number
   itemId: number
@@ -255,8 +299,7 @@ export interface GastoItem {
   itemId: number
   nome: string
   total: number
-  quantidade: number
-  unidade: Unidade
+  quantidades: PorUnidade<number>
   /** Conteúdo total (kg ou L) das linhas em unidades com embalagem; null se não dá para somar. */
   conteudo: { qtd: number; base: 'kg' | 'l' } | null
 }
@@ -309,12 +352,25 @@ export interface Configuracao {
   diaPreferido: number
 }
 
-/** Reserva do VR para marmitas e os pagamentos. */
+export interface Versao {
+  version: string
+}
+
+/** Uma importação de CSV, com o total oficial das compras dela. */
+export interface Importacao {
+  id: number
+  arquivo: string
+  criadaEm: string
+  compras: number
+  total: number
+}
+
 export interface Saldo {
   budget: BaseBudget
   ajustes: { id: number; em: string; saldo: number }[]
 }
 
+/** Reserva do VR para marmitas e os pagamentos. */
 export interface Marmitas {
   /** Valor reservado no mês atual (0 = sem reserva). */
   reserva: number

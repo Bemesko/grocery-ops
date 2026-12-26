@@ -6,7 +6,7 @@ import type { RespostaLeituraNota } from '../../../../shared/types/api'
 // limita por IP. Se a nota não pode ser lida, o link fica guardado para tentar depois.
 export default defineEventHandler(async (event): Promise<RespostaLeituraNota> => {
   const id = idDaRota(event)
-  const corpo = (await readBody(event)) ?? {}
+  const corpo = await lerCorpo(event)
   const url = urlDaNfce(corpo.url) ?? erro(400, 'Esse link não é de uma NFC-e de SC (sat.sef.sc.gov.br)')
   const sql = await useDb()
   await compraEditavel(sql, id)

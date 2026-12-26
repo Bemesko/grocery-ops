@@ -38,6 +38,15 @@ function simNao(valor: string): boolean | null | undefined {
   return undefined
 }
 
+/** Id de cada item pelo nome e pelos outros nomes dele (normalizados). */
+async function itensPorNome(sql: Sql): Promise<Map<string, number>> {
+  const nomes = await sql`
+    select alias_normalizado as nome, item_id as id from item_alias
+    union all select nome_normalizado, id from item
+  `
+  return new Map(nomes.map((n) => [n.nome as string, n.id as number]))
+}
+
 export async function analisarCsv(sql: Sql, conteudo: string): Promise<PreviaImportacao> {
   const [cabecalho, ...dados] = lerCsv(conteudo)
   const erros: PreviaImportacao['erros'] = []
@@ -57,9 +66,10 @@ export async function analisarCsv(sql: Sql, conteudo: string): Promise<PreviaImp
   const categorias = new Map(
     (await sql`select id, nome from categoria`).map((c) => [normalizarNome(c.nome as string), c.id as number]),
   )
-  const itensExistentes = new Set((await sql`select nome_normalizado from item`).map((i) => i.nomeNormalizado as string))
+  const itensExistentes = await itensPorNome(sql)
   const mercadosExistentes = new Set((await sql`select nome from mercado`).map((m) => normalizarNome(m.nome as string)))
 
+  const hoje = hojeSP()
   const linhas: LinhaImportada[] = []
   dados.forEach((valores, i) => {
     const n = i + 2 // linha no arquivo (o cabeçalho é a 1)
@@ -67,6 +77,7 @@ export async function analisarCsv(sql: Sql, conteudo: string): Promise<PreviaImp
     const problemas: string[] = []
     const data = validarDia(v('data'))
     if (!data) problemas.push('data deve ser AAAA-MM-DD')
+    else if (data > hoje) problemas.push('data no futuro')
     const categoriaId = categorias.get(normalizarNome(v('categoria')))
     if (!categoriaId) problemas.push(`categoria "${v('categoria')}" não existe`)
     const unidade = normalizarNome(v('unidade'))
@@ -136,7 +147,7 @@ export async function gravarImportacao(sql: Sql, arquivo: string, previa: Previa
     const [imp] = await tx`insert into importacao (arquivo) values (${arquivo}) returning id`
     const importacaoId = imp!.id as number
     const mercados = new Map<string, number>()
-    const itens = new Map<string, number>()
+    const itens = await itensPorNome(tx)
     const compras = new Map<string, number>()
     for (const l of previa.linhas) {
       const chaveMercado = normalizarNome(l.mercado)

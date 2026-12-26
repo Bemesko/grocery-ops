@@ -1,14 +1,21 @@
 // Renomear, mudar categoria, unidade ou embalagem habitual. Renomear para o nome de outro item → use "juntar".
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
-  const corpo = await readBody(event)
-  const nome = texto(corpo?.nome, 'nome', { max: 80 })
-  const categoriaId = inteiro(corpo?.categoriaId, 'categoria', { min: 1 })
-  const un = unidade(corpo?.unidade)
-  const mudaEmbalagem = corpo && 'embalagem' in corpo
-  const embalagem = embalagemEntrada(corpo?.embalagem)
+  const corpo = await lerCorpo(event)
+  const nome = texto(corpo.nome, 'nome', { max: 80 })
+  const categoriaId = inteiro(corpo.categoriaId, 'categoria', { min: 1 })
+  const un = unidade(corpo.unidade)
+  const mudaEmbalagem = 'embalagem' in corpo
+  const embalagem = embalagemEntrada(corpo.embalagem)
   const sql = await useDb()
   const nomeLimpo = nome ? limparNome(nome) : null
+  if (nomeLimpo) {
+    const [usado] = await sql`
+      select i.nome from item_alias a join item i on i.id = a.item_id
+      where a.alias_normalizado = ${normalizarNome(nomeLimpo)} and a.item_id <> ${id}
+    `
+    if (usado) erro(409, `“${nomeLimpo}” já é outro nome de “${usado.nome}”: use "juntar"`)
+  }
   try {
     const [item] = await sql`
       update item set

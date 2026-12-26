@@ -1,7 +1,7 @@
 // Geradores do fast-check para itens, embalagens, notas, lista e carrinho. Os valores são do tipo que
 // aparece no mercado: um contraexemplo daqui é um caso que pode acontecer.
 import * as fc from 'fast-check'
-import type { DadosLinha, ItemResumo, ListaItem, PrecoReferencia } from '../../shared/types/api.ts'
+import type { DadosLinha, ItemResumo, ListaItem, PorUnidade, PrecoReferencia } from '../../shared/types/api.ts'
 import type { ItemAnotado } from '../../shared/utils/casamento.ts'
 import { somarDias } from '../../shared/utils/datas.ts'
 import type { Embalagem } from '../../shared/utils/embalagem.ts'
@@ -86,14 +86,17 @@ export const precoReferencia: fc.Arbitrary<PrecoReferencia> = registro({
 })
 export const MERCADOS = [{ id: 7, nome: 'Atacado' }, { id: 8, nome: 'Bairro' }, { id: 9, nome: 'Feira' }]
 export const mercadoId = fc.constantFrom(...MERCADOS.map((m) => m.id))
-export const precos = fc.dictionary(mercadoId.map(String), precoReferencia, { maxKeys: 3, noNullPrototype: true })
+/** Um valor em `un`, em `kg` ou nas duas. */
+const porUnidade = <T>(a: fc.Arbitrary<T>): fc.Arbitrary<PorUnidade<T>> =>
+  fc.oneof(a.map((un) => ({ un })), a.map((kg) => ({ kg })), fc.tuple(a, a).map(([un, kg]) => ({ un, kg })))
+export const precos = fc.dictionary(mercadoId.map(String), porUnidade(precoReferencia), { maxKeys: 3, noNullPrototype: true })
 
 /** Itens com ids 1, 2, 3… e nomes diferentes, como o banco exige. */
 export const itens: fc.Arbitrary<ItemResumo[]> = fc
   .uniqueArray(
     registro({
       nome, unidade, precos, usos: fc.nat(20), compras: fc.nat(20), categoriaId: fc.integer({ min: 1, max: 3 }),
-      aliases: fc.constant<string[]>([]), embalagem: talvez(embalagem), ultimaQuantidade: talvez(quantidade),
+      aliases: fc.constant<string[]>([]), embalagem: talvez(embalagem), ultimaQuantidade: talvez(porUnidade(quantidade)),
     }),
     { minLength: 1, maxLength: 6, selector: (i) => i.nome.toLowerCase() },
   )

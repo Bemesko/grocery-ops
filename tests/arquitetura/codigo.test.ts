@@ -1,6 +1,7 @@
 // Regras sobre o código: quem depende de quem, o que é puro e por onde se grava.
 import { describe, it } from 'node:test'
 import { posix } from 'node:path'
+import { LEITURAS, rotas, type Rota } from '../apoio/rotas.ts'
 import {
   chavesDe, conferir, ehUso, fonte, fontes, nomeDe, percorrer, quebra, telasE, telasSemConexao, textoLiteral, type Fonte, type No, type Violacao,
 } from './regras.ts'
@@ -243,5 +244,25 @@ describe('tipos', () => {
       `${x}: as unknown as`,
       `${v}: as any no template`,
     )
+  })
+})
+
+/** GETs sem contrato, e contratos de rotas que não existem mais. */
+function leiturasSemContrato(existentes: Rota[], contratos: string[]): Violacao[] {
+  const gets = existentes.filter((r) => r.metodo === 'GET').map((r) => r.caminho)
+  return [
+    ...gets.filter((c) => !contratos.includes(c)).map((c) => ({ assunto: `GET ${c}`, problema: 'ninguém confere o formato da resposta' })),
+    ...contratos.filter((c) => !gets.includes(c)).map((c) => ({ assunto: `GET ${c}`, problema: 'tem contrato, mas a rota não existe' })),
+  ]
+}
+
+describe('contrato da API', () => {
+  it('todo GET tem o formato da resposta conferido', () => {
+    conferir('leituras-com-contrato', rotas, leiturasSemContrato(rotas, Object.keys(LEITURAS)))
+  })
+
+  it('caso ruim: rota sem contrato e contrato sem rota', () => {
+    const existentes = [{ metodo: 'GET', caminho: '/api/a' }, { metodo: 'GET', caminho: '/api/b' }, { metodo: 'POST', caminho: '/api/c' }]
+    quebra(leiturasSemContrato(existentes, ['/api/a', '/api/z']), 'GET /api/b', 'GET /api/z')
   })
 })

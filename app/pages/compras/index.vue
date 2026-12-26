@@ -83,9 +83,9 @@
 </template>
 
 <script setup lang="ts">
-import type { Compra, Mercado } from '../../../shared/types/api'
+import type { CompraNoHistorico, Mercado } from '../../../shared/types/api'
 
-const compras = ref<(Compra & { itens: number })[]>([])
+const compras = ref<CompraNoHistorico[]>([])
 const carregado = ref(false)
 
 onMounted(async () => {
@@ -96,7 +96,7 @@ onMounted(async () => {
     compartilhada.value = null
     ler(url)
   }
-  const r = await tentar(() => $fetch<(Compra & { itens: number })[]>('/api/compras?limite=200'))
+  const r = await tentar(() => $fetch<CompraNoHistorico[]>('/api/compras?limite=200'))
   if (!r) return
   compras.value = r
   carregado.value = true

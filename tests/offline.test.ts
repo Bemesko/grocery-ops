@@ -18,8 +18,8 @@ const naLista = (id: number, itemId: number, nome: string, extra: Partial<ListaI
 })
 const leite = item(1, 'Leite', {
   aliases: ['Leite integral'],
-  precos: { 7: { preco: 500, quantidade: 2, variante: null, data: '2026-12-10', embalagem: null } },
-  ultimaQuantidade: 2,
+  precos: { 7: { un: { preco: 500, quantidade: 2, variante: null, data: '2026-12-10', embalagem: null } } },
+  ultimaQuantidade: { un: 2 },
 })
 const foto: Foto = {
   em: '',
@@ -80,8 +80,20 @@ describe('projetar', () => {
     assert.equal(v.atual.compra, null)
     assert.deepEqual(v.lista.itens.map((l) => [l.nome, l.nestaIda]), [['Pão', false]])
     assert.deepEqual([v.lista.budget.saldo, v.lista.budget.gastoPeriodo, v.lista.budget.saldoInicioPeriodo], [49_350, 650, 50_000])
-    assert.equal(v.itens[0]!.precos[7]!.preco, 600)
+    assert.equal(v.itens[0]!.precos[7]!.un!.preco, 600)
     assert.deepEqual(v.fechadas.map((f) => [f.mercado, f.total, f.itens, f.data]), [['A', 650, 1, '2026-12-24']])
+  })
+
+  it('#134: o preço por kg não apaga nem usa o da unidade', () => {
+    const comecar = op('compra.comecar', { corpo: { mercadoId: 7 } })
+    const compra = { op: comecar.id }
+    const semPreco = op('compra.registrar', { compra, corpo: { itemId: 1, ...linha(null) } })
+    const emKg = (preco: number | null) => op('compra.corrigir', { compra, alvo: { op: semPreco.id }, corpo: linha(preco, { unidade: 'kg', quantidade: 0.9 }) })
+    // Continua sem preço, mas em kg: os R$ 5,00 da unidade não servem.
+    assert.deepEqual(projetar(foto, [comecar, semPreco, emKg(null)]).atual.itens.map((l) => [l.precoUnitario, l.total]), [[0, 0]])
+    const v = projetar(foto, [comecar, semPreco, emKg(1200), op('compra.finalizar', { compra })])
+    assert.equal(projetar(foto, [comecar, semPreco, emKg(1200)]).atual.itens[0]!.variacao, null)
+    assert.deepEqual([v.itens[0]!.precos[7]!.un!.preco, v.itens[0]!.precos[7]!.kg!.preco, v.itens[0]!.ultimaQuantidade], [500, 1200, { un: 2, kg: 0.9 }])
   })
 
   it('operação que aponta para algo já enviado usa o id do servidor', () => {
@@ -258,8 +270,8 @@ describe('projetar: o carrinho', () => {
     const v = projetar(f, [naCompra('compra.finalizar', { corpo: { totalNota: null } })])
     assert.deepEqual(v.fechadas, [{ id: 50, mercado: 'A', data: '2026-12-24', total: 1250, itens: 2, foraDaLista: 1, budget: v.lista.budget }])
     assert.deepEqual(v.itens.map((i) => [i.ultimaQuantidade, i.precos]), [
-      [4, { 7: { preco: 300, quantidade: 4, variante: 'integral', data: '2026-12-24', embalagem: null } }],
-      [1, {}],
+      [{ un: 4 }, { 7: { un: { preco: 300, quantidade: 4, variante: 'integral', data: '2026-12-24', embalagem: null } } }],
+      [{ un: 1 }, {}],
     ])
     assert.deepEqual([v.lista.itens.map((l) => [l.nome, l.nestaIda]), v.atual.itens, v.atual.pendentes, v.atual.compra], [[['Pão', false]], [], [], null])
     // Item apagado noutro celular não impede de fechar.

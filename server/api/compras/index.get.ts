@@ -1,6 +1,6 @@
 // Histórico de compras finalizadas, mais recentes primeiro.
 export default defineEventHandler(async (event) => {
-  const limite = Math.min(200, Number(getQuery(event).limite) || 50)
+  const limite = Math.min(200, inteiro(getQuery(event).limite, 'limite', { min: 1 }) ?? 50)
   const sql = await useDb()
   return sql`
     select c.id, c.mercado_id, m.nome as mercado, c.status, c.data, c.origem,

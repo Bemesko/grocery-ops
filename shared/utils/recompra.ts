@@ -2,6 +2,7 @@
 // Funções puras: o servidor busca o histórico e passa `hoje` e `proximaIda`; aqui só há conta.
 // Nada de Date cru: os dias são AAAA-MM-DD de calendário de São Paulo (shared/utils/datas.ts).
 import { diaDaSemana, diasEntre, somarDias } from './datas.ts'
+import type { Unidade } from '../types/api.ts'
 import { baseDe, conteudoBase, type Embalagem } from './embalagem.ts'
 
 /** Compras (em dias distintos) necessárias para conhecer o ritmo do item. */
@@ -56,6 +57,31 @@ export function quantidadesComparaveis(linhas: { quantidade: number; embalagem: 
   const base = linhas[0]?.embalagem ? baseDe(linhas[0].embalagem.unidade) : null
   const todas = base !== null && linhas.every((l) => l.embalagem && baseDe(l.embalagem.unidade) === base)
   return linhas.map((l) => (todas ? l.quantidade * conteudoBase(l.embalagem!) : l.quantidade))
+}
+
+/** Uma linha de compra do item, como está no banco. */
+export interface LinhaDoHistorico {
+  dia: string
+  unidade: Unidade
+  quantidade: number
+  embalagem: Embalagem | null
+}
+
+/**
+ * O histórico pronto para `preverRecompra`, sem comparar unidades com kg (#134). Valem as compras desde a
+ * última troca de unidade. Se são poucas para conhecer o ritmo (ou se o item alterna entre as duas), valem
+ * todas, mas só pelos intervalos: a quantidade não diz nada.
+ */
+export function comprasComparaveis(linhas: LinhaDoHistorico[]): CompraDoItem[] {
+  const dias = [...new Set(linhas.map((l) => l.dia))].sort()
+  const unidadesDo = (dia: string) => new Set(linhas.filter((l) => l.dia === dia).map((l) => l.unidade))
+  const recente = unidadesDo(dias.at(-1) ?? '')
+  const troca = dias.findLastIndex((d) => new Set([...unidadesDo(d), ...recente]).size > 1)
+  const seguidos = dias.slice(troca + 1)
+  if (troca >= 0 && seguidos.length < MIN_COMPRAS) return dias.map((dia) => ({ dia, quantidade: 1 }))
+  const valem = linhas.filter((l) => l.dia >= seguidos[0]!)
+  const quantidades = quantidadesComparaveis(valem)
+  return valem.map((l, i) => ({ dia: l.dia, quantidade: quantidades[i]! }))
 }
 
 /**

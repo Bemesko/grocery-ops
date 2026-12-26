@@ -1,6 +1,6 @@
 // Estimativas de preço e variação (docs/produto-v1.md, "Estimativas"). Usadas pelo servidor e pelo
 // celular sem conexão (shared/utils/offline.ts): os dois precisam chegar ao mesmo número.
-import type { PrecoReferencia, Variacao } from '../types/api.ts'
+import type { PorUnidade, PrecoReferencia, Unidade, Variacao } from '../types/api.ts'
 import {
   baseDe,
   detectarReduflacao,
@@ -16,6 +16,7 @@ import { normalizarNome, quantidadeDoTexto, totalItem } from './texto.ts'
 /** Último preço de um item num mercado. O celular só conhece o dia; o servidor, o instante. */
 export interface ReferenciaMercado extends PrecoReferencia {
   mercadoId: number
+  unidade: Unidade
   finalizadaEm?: Date
 }
 
@@ -27,9 +28,20 @@ function maisRecente(refs: ReferenciaMercado[]): ReferenciaMercado | null {
   return melhor
 }
 
-/** Referências de um item a partir do `precos` de ItemResumo (chave = id do mercado). */
-export function referenciasDoItem(precos: Record<string, PrecoReferencia> | undefined): ReferenciaMercado[] {
-  return Object.entries(precos ?? {}).map(([mercadoId, p]) => ({ ...p, mercadoId: Number(mercadoId) }))
+/** Só as referências desta unidade: o preço da unidade e o do kg não se comparam (#134). */
+export function naUnidade<R extends ReferenciaMercado>(refs: R[] | undefined, unidade: Unidade): R[] {
+  return (refs ?? []).filter((r) => r.unidade === unidade)
+}
+
+/** Referências de um item nesta unidade, a partir do `precos` de ItemResumo (chave = id do mercado). */
+export function referenciasDoItem(
+  precos: Record<string, PorUnidade<PrecoReferencia>> | undefined,
+  unidade: Unidade,
+): ReferenciaMercado[] {
+  return Object.entries(precos ?? {}).flatMap(([mercadoId, p]) => {
+    const ref = p[unidade]
+    return ref ? [{ ...ref, unidade, mercadoId: Number(mercadoId) }] : []
+  })
 }
 
 /** Quantidade usada nas estimativas: a da lista, na unidade do item; senão a última comprada; senão 1. */

@@ -1,52 +1,50 @@
-import type { CompraItem, PrecoReferencia } from '../../shared/types/api'
+import type { CompraItem, PorUnidade, Unidade } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
+import type { ReferenciaMercado } from '../../shared/utils/estimativas'
 import type { Sql } from './db'
 
-export interface Referencia extends PrecoReferencia {
+export interface Referencia extends ReferenciaMercado {
   itemId: number
-  mercadoId: number
   finalizadaEm: Date
 }
 
 /**
- * Último preço de cada item em cada mercado, entre as compras finalizadas antes de
- * `antesDe` (todas, se omitido). Chave: `${itemId}:${mercadoId}`.
+ * Último preço de cada item em cada mercado e unidade, entre as compras finalizadas antes de
+ * `antesDe` (todas, se omitido), por item. Quem usa escolhe a unidade com `naUnidade`: o preço da
+ * unidade e o do kg não se comparam (#134).
  */
-export async function referencias(sql: Sql, antesDe?: Date): Promise<Map<string, Referencia>> {
+export async function referencias(sql: Sql, antesDe?: Date): Promise<Map<number, Referencia[]>> {
   const linhas = await sql`
-    select distinct on (ci.item_id, c.mercado_id)
-      ci.item_id, c.mercado_id, ci.preco_unitario_centavos as preco, ci.quantidade, ci.variante,
+    select distinct on (ci.item_id, c.mercado_id, ci.unidade)
+      ci.item_id, c.mercado_id, ci.unidade, ci.preco_unitario_centavos as preco, ci.quantidade, ci.variante,
       ci.embalagem_qtd, ci.embalagem_unidade, c.data, c.finalizada_em
     from compra_item ci join compra c on c.id = ci.compra_id
     where c.status = 'finalizada' and not ci.preco_pendente
       ${antesDe ? sql`and c.finalizada_em < ${antesDe}` : sql``}
-    order by ci.item_id, c.mercado_id, c.finalizada_em desc, ci.id desc
+    order by ci.item_id, c.mercado_id, ci.unidade, c.finalizada_em desc, ci.id desc
   `
-  const mapa = new Map<string, Referencia>()
+  const mapa = new Map<number, Referencia[]>()
   for (const { embalagemQtd, embalagemUnidade, ...l } of linhas) {
-    mapa.set(`${l.itemId}:${l.mercadoId}`, { ...l, embalagem: embalagemDe(embalagemQtd, embalagemUnidade) } as Referencia)
+    const ref = { ...l, embalagem: embalagemDe(embalagemQtd, embalagemUnidade) } as Referencia
+    const doItem = mapa.get(ref.itemId)
+    if (doItem) doItem.push(ref)
+    else mapa.set(ref.itemId, [ref])
   }
   return mapa
 }
 
-/** Quantidade comprada na última vez, em qualquer mercado. */
-export async function ultimasQuantidades(sql: Sql): Promise<Map<number, number>> {
+/** Quantidade comprada na última vez em cada unidade, em qualquer mercado. */
+export async function ultimasQuantidades(sql: Sql): Promise<Map<number, PorUnidade<number>>> {
   const linhas = await sql`
-    select distinct on (ci.item_id) ci.item_id, ci.quantidade
+    select distinct on (ci.item_id, ci.unidade) ci.item_id, ci.unidade, ci.quantidade
     from compra_item ci join compra c on c.id = ci.compra_id
     where c.status = 'finalizada'
-    order by ci.item_id, c.finalizada_em desc, ci.id desc
+    order by ci.item_id, ci.unidade, c.finalizada_em desc, ci.id desc
   `
-  return new Map(linhas.map((l) => [l.itemId as number, l.quantidade as number]))
-}
-
-/** Referências por item, para as contas de shared/utils/estimativas.ts. */
-export function referenciasPorItem(refs: Map<string, Referencia>): Map<number, Referencia[]> {
-  const mapa = new Map<number, Referencia[]>()
-  for (const r of refs.values()) {
-    const doItem = mapa.get(r.itemId)
-    if (doItem) doItem.push(r)
-    else mapa.set(r.itemId, [r])
+  const mapa = new Map<number, PorUnidade<number>>()
+  for (const l of linhas) {
+    const itemId = l.itemId as number
+    mapa.set(itemId, { ...mapa.get(itemId), [l.unidade as Unidade]: l.quantidade as number })
   }
   return mapa
 }
@@ -75,7 +73,7 @@ export async function itensDaCompra(
     where ci.compra_id = ${compra.id}
     order by ci.id
   `
-  const refs = referenciasPorItem(await referencias(sql, compra.finalizadaEm ?? undefined))
+  const refs = await referencias(sql, compra.finalizadaEm ?? undefined)
   const nomes = await nomesDosMercados(sql)
   return linhas.map(({ embalagemQtd, embalagemUnidade, ...l }) => {
     const embalagem = embalagemDe(embalagemQtd, embalagemUnidade)
@@ -83,7 +81,7 @@ export async function itensDaCompra(
       ...l,
       embalagem,
       variacao: variacaoDePreco(
-        refs.get(l.itemId) ?? [],
+        naUnidade(refs.get(l.itemId), l.unidade),
         nomes,
         compra.mercadoId,
         l.precoUnitario,

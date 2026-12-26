@@ -204,7 +204,7 @@ describe('a projeção do celular bate com o servidor', () => {
     const fechado = await enviar(fim)
     assert.deepEqual(depois.lista.budget, fechado.lista.budget)
     assert.deepEqual(depois.lista.itens.map(semIds), projetar(foto(fechado), []).lista.itens.map(semIds))
-    const precos = (itens: { nome: string; precos: unknown; ultimaQuantidade: number | null }[]) =>
+    const precos = (itens: { nome: string; precos: unknown; ultimaQuantidade: unknown }[]) =>
       itens.map((i) => [i.nome, i.precos, i.ultimaQuantidade]).sort((x, y) => String(x[0]).localeCompare(String(y[0])))
     assert.deepEqual(precos(depois.itens), precos(fechado.catalogo!.itens))
   })

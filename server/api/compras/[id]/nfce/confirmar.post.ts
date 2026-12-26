@@ -3,7 +3,7 @@ import type { DecisaoLinha } from '../../../../../shared/types/api'
 // Confirma a conferência da nota: pares, linhas que entram na compra e anotados que saem.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
-  const corpo = (await readBody(event)) ?? {}
+  const corpo = await lerCorpo(event)
   if (!Array.isArray(corpo.decisoes)) erro(400, 'decisoes deve ser uma lista')
   const decisoes: DecisaoLinha[] = (corpo.decisoes as Record<string, unknown>[]).map((d) => ({
     ordem: inteiro(d?.ordem, 'ordem', { obrigatorio: true, min: 1 })!,

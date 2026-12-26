@@ -163,7 +163,7 @@ const duplicados = computed(() =>
 )
 
 function menorPreco(i: ItemResumo): number | null {
-  const precos = Object.values(i.precos).map((p) => p.preco)
+  const precos = referenciasDoItem(i.precos, i.unidade).map((p) => p.preco)
   return precos.length ? Math.min(...precos) : null
 }
 

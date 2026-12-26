@@ -2,7 +2,7 @@
 // compra já espera esta nota (a chave veio do QR), a nota entra nela. Senão a resposta traz
 // os destinos possíveis para a pessoa escolher; a escolha usa a nota do cache.
 export default defineEventHandler(async (event) => {
-  const corpo = (await readBody(event)) ?? {}
+  const corpo = await lerCorpo(event)
   const url = urlDaNfce(corpo.url) ?? erro(400, 'Esse link não é de uma NFC-e de SC (sat.sef.sc.gov.br)')
   const sql = await useDb()
 

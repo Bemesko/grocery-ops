@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const corpo = await readBody(event)
+  const corpo = await lerCorpo(event)
   const sql = await useDb()
   try {
     return { id: await sql.begin((tx) => comecarCompra(tx, corpo)) }

@@ -1,31 +1,21 @@
-import type { Unidade } from '../../../shared/types/api'
+import type { HistoricoDoItem, ItemDetalhe } from '../../../shared/types/api'
 import type { Reduflacao } from '../../../shared/utils/embalagem'
 
-interface CompraDoItem {
-  compraId: number
-  data: string
-  mercadoId: number
-  mercado: string
-  unidade: Unidade
-  quantidade: number
-  precoUnitario: number
-  precoCheio: number | null
-  variante: string | null
+interface CompraDoBanco extends Omit<HistoricoDoItem, 'embalagem' | 'precoBase' | 'reduflacao'> {
   embalagemQtd: number | null
   embalagemUnidade: string | null
-  total: number
 }
 
 // Detalhe do item: último preço em cada mercado e as últimas compras.
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (event): Promise<ItemDetalhe> => {
   const id = idDaRota(event)
   const sql = await useDb()
-  const [item] = await sql`
+  const [item] = await sql<(Omit<ItemDetalhe['item'], 'embalagem' | 'aliases' | 'emCompras'> & Pick<CompraDoBanco, 'embalagemQtd' | 'embalagemUnidade'>)[]>`
     select i.id, i.nome, i.categoria_id, i.unidade, i.embalagem_qtd, i.embalagem_unidade, c.nome as categoria
     from item i join categoria c on c.id = i.categoria_id where i.id = ${id}
   `
   if (!item) erro(404, 'Item não encontrado')
-  const compras = await sql<CompraDoItem[]>`
+  const compras = await sql<CompraDoBanco[]>`
     select c.id as compra_id, c.data, m.id as mercado_id, m.nome as mercado, ci.unidade, ci.quantidade,
       ci.preco_unitario_centavos as preco_unitario, ci.preco_cheio_centavos as preco_cheio,
       ci.variante, ci.embalagem_qtd, ci.embalagem_unidade, ci.total_centavos as total
