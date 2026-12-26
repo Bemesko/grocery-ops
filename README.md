@@ -54,6 +54,7 @@ O service worker só é gerado no build de produção. Para testar a instalaçã
 | Integração e contrato | `make integracao` | PRs e `main` (job `app`) | API real + Postgres; contrato das respostas com o front ([shared/contratos/api.ts](shared/contratos/api.ts), `zod`) e com o Home Assistant e a SEFAZ falsos |
 | Leis do banco | `make integracao` e `make e2e-app` | PRs e `main` (job `app`) | depois de **todo** teste, SQL independente confere o que nunca pode acontecer (ex.: compra cancelada prendendo uma nota) e se Gastos, Compras e saldo contam a mesma história ([tests/apoio/invariantes.ts](tests/apoio/invariantes.ts)) |
 | Fuzz da API | `make integracao` | PRs e `main` (job `app`) | pedidos sorteados em todas as rotas: nunca erro 500, resposta fora do contrato nem lei do banco quebrada; `FC_SEED=1 FC_NUM_RUNS=500` procura mais fundo |
+| Modelo celular × servidor | `make integracao` | PRs e `main` (job `app`) | toques sorteados na Lista e no Mercado, enviados em lotes de qualquer tamanho: o que o celular mostra sem conexão é o que o servidor grava ([tests/integracao/modelo-offline.test.ts](tests/integracao/modelo-offline.test.ts)) |
 | Playwright | `make e2e-app` | PRs e `main` (job `app`) | celular (375 px): lista, mercado, sem conexão, nota fiscal, gastos e ajustes |
 | Cluster | job `plataforma` do CI | PRs e `main` | contrato de `deploy/base` e, num k3s, `/healthz`, `/readyz`, banco e telemetria |
 

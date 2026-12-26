@@ -111,10 +111,10 @@ export async function removerDaLista(sql: Sql, id: number, em = new Date()) {
   await sql`update lista_item set status = 'removido', resolvido_em = ${em} where id = ${id} and status = 'aberto'`
 }
 
-/** "Comprado" sem registrar preço (ex.: comprado na padaria): sai da lista como comprado. */
+/** "Comprado" sem registrar preço (ex.: comprado na padaria): sai da lista, e "Desfazer" a traz como estava. */
 export async function marcarCompradoNaLista(sql: Sql, id: number, em = new Date()) {
   await sql`
-    update lista_item set status = 'comprado', nesta_ida = false, resolvido_em = ${em}
+    update lista_item set status = 'comprado', resolvido_em = ${em}
     where id = ${id} and status = 'aberto'
   `
 }

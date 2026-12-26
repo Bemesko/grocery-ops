@@ -180,6 +180,7 @@ const casos: Record<string, Caso> = {
   // celular sem conexão
   aoRecusar: caso(fc.tuple(g.fotoEFila, fc.constantFrom(400, 404, 409, 422)), (r, [x, status]) => x.fila.map((op) => r.aoRecusar(op, { status }))),
   comEncerradas: caso(g.fotoEFila, (r, x) => r.comEncerradas(x.fila)),
+  mudamItens: caso(g.fotoEFila, (r, x) => r.mudamItens(x.foto, x.fila)),
   projetar: caso(g.fotoEFila, (r, x) => r.projetar(x.foto, x.fila)),
 }
 

@@ -67,7 +67,7 @@ export async function itensDaCompra(
   const linhas = await sql<LinhaDaCompra[]>`
     select ci.id, ci.item_id, i.nome, i.categoria_id, ci.unidade, ci.quantidade,
       ci.preco_unitario_centavos as preco_unitario, ci.preco_cheio_centavos as preco_cheio,
-      ci.variante, ci.embalagem_qtd, ci.embalagem_unidade, ci.da_lista, ci.total_centavos as total,
+      ci.variante, ci.embalagem_qtd, ci.embalagem_unidade, ci.da_lista, ci.lista_item_id, ci.total_centavos as total,
       ci.preco_pendente, ci.unidades
     from compra_item ci join item i on i.id = ci.item_id
     where ci.compra_id = ${compra.id}

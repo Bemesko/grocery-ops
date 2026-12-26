@@ -103,7 +103,7 @@ export function variacaoDePreco(
   variante: string | null = null,
 ): Variacao | null {
   const ref = referenciaPara(refs, mercadoId)
-  if (!ref || ref.preco === 0) return null
+  if (!ref) return null
   let anterior = ref.preco
   let atual = preco
   let porConteudo: string | null = null
@@ -112,6 +112,8 @@ export function variacaoDePreco(
     atual = precoBase(preco, embalagem)
     porConteudo = rotuloBase(baseDe(embalagem.unidade))
   }
+  // Preço zero, ou de menos de meio centavo por kg/L/un: não há porcentagem.
+  if (anterior === 0) return null
   // Marcas diferentes não são o mesmo produto: aí não dá para falar em reduflação.
   const mesmaVariante = !variante || !ref.variante || normalizarNome(variante) === normalizarNome(ref.variante)
   return {

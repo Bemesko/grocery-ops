@@ -97,6 +97,7 @@ export const compraItem = z
     variante: z.string().nullable(),
     embalagem: embalagem.nullable(),
     daLista: z.boolean().nullable(),
+    listaItemId: z.number().int().nullable(),
     total: centavos,
     precoPendente: z.boolean(),
     unidades: z.number().int().positive().nullable(),
