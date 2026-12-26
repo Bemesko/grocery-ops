@@ -5,6 +5,7 @@ import * as fc from 'fast-check'
 import {
   dinheiroParaCampo, formatarDigitos, formatarDinheiro, limparNome, normalizarNome, parseDinheiro, quantidadeDoTexto, totalItem,
 } from '../../shared/utils/texto.ts'
+import { parseNumero } from '../../shared/utils/numero.ts'
 import { nomeDigitado, preco, unidade } from '../apoio/geradores-compras.ts'
 import { centavos, execucoes } from '../apoio/geradores.ts'
 
@@ -38,6 +39,20 @@ describe('valores', () => {
 
   it('digitar os centavos da direita para a esquerda dá o mesmo valor', async () => {
     await fc.assert(fc.property(centavos(99_999_999), (c) => assert.equal(parseDinheiro(formatarDigitos(String(c), 2)), c)), execucoes(500))
+  })
+})
+
+describe('número escrito', () => {
+  it('com ou sem ponto de milhar, é o mesmo número; com ponto no lugar da vírgula, é recusado', async () => {
+    await fc.assert(
+      fc.property(fc.nat(9_999_999), fc.integer({ min: 0, max: 99 }), (inteiro, dec) => {
+        const casas = String(dec).padStart(2, '0')
+        assert.equal(parseNumero(`${inteiro},${casas}`), Number(`${inteiro}.${casas}`))
+        assert.equal(parseNumero(`${inteiro.toLocaleString('pt-BR')},${casas}`), Number(`${inteiro}.${casas}`))
+        assert.equal(parseNumero(`${inteiro}.${casas}`), null)
+      }),
+      execucoes(300),
+    )
   })
 })
 

@@ -72,15 +72,15 @@ export async function analisarCsv(sql: Sql, conteudo: string): Promise<PreviaImp
     const unidade = normalizarNome(v('unidade'))
     if (unidade !== 'un' && unidade !== 'kg') problemas.push('unidade deve ser un ou kg')
     const quantidade = parseNumero(v('quantidade'))
-    if (!quantidade || quantidade <= 0) problemas.push('quantidade inválida')
+    if (!quantidade || quantidade <= 0) problemas.push('quantidade inválida (ex.: 1,5)')
     const preco = parseDinheiro(v('preco_unitario'))
-    if (preco === null || preco < 0) problemas.push('preco_unitario inválido')
+    if (preco === null || preco < 0) problemas.push('preco_unitario inválido (ex.: 4,59)')
     const precoCheio = v('preco_cheio') ? parseDinheiro(v('preco_cheio')) : null
-    if (v('preco_cheio') && precoCheio === null) problemas.push('preco_cheio inválido')
+    if (v('preco_cheio') && precoCheio === null) problemas.push('preco_cheio inválido (ex.: 4,59)')
     const embalagem = v('embalagem') ? lerEmbalagem(v('embalagem')) : null
     if (v('embalagem') && !embalagem) problemas.push('embalagem inválida (ex.: 800 g, 1 L, 12 un)')
     const totalNota = v('total_nota') ? parseDinheiro(v('total_nota')) : null
-    if (v('total_nota') && totalNota === null) problemas.push('total_nota inválido')
+    if (v('total_nota') && totalNota === null) problemas.push('total_nota inválido (ex.: 1.234,56)')
     const daLista = simNao(v('da_lista'))
     if (daLista === undefined) problemas.push('da_lista deve ser sim, não ou vazio')
     if (!v('mercado')) problemas.push('mercado vazio')

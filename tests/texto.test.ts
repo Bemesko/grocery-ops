@@ -1,6 +1,7 @@
 // Modo "ocultar valores" no formatarDinheiro. Rode com `make unit`.
 import assert from 'node:assert/strict'
 import { afterEach, describe, it } from 'node:test'
+import { parseNumero } from '../shared/utils/numero.ts'
 import { DINHEIRO_OCULTO, definirOcultarDinheiro, formatarDesde, formatarDinheiro, formatarDigitos, quantidadeDoTexto, totalItem } from '../shared/utils/texto.ts'
 
 describe('formatarDinheiro', () => {
@@ -63,7 +64,9 @@ describe('quantidadeDoTexto (#127)', () => {
     ['300 g', 0.3, null],
     ['1.500 g', 1.5, null],
     ['1,5 kg', 1.5, null],
-    ['1.500 kg', 1.5, null],
+    ['1.500 kg', 1500, null],
+    ['1.5 kg', null, null],
+    ['1.234,5 kg', 1234.5, null],
     ['2 L', null, null],
     ['500ml', null, null],
     ['2 pacotes', null, 2],
@@ -83,4 +86,13 @@ describe('totalItem', () => {
     assert.equal(totalItem(6.129, 66_500), 407_579)
     assert.equal(totalItem(0.3, 6_000), 1_800)
   })
+})
+
+describe('parseNumero', () => {
+  const casos: [string | number | null | undefined, number | null][] = [
+    ['1.234,56', 1234.56], ['1.500', 1500], ['1.234.567', 1_234_567], ['4,59', 4.59], ['R$ 10', 10], [',5', 0.5], ['-3', -3], ['0', 0],
+    ['4.59', null], ['0.500', null], ['1.23,4', null], ['12.3456', null], ['1,2,3', null], ['-', null], ['', null], ['abc', null],
+    [4.59, 4.59], [Number.NaN, null], [null, null], [undefined, null],
+  ]
+  for (const [texto, n] of casos) it(`${JSON.stringify(texto)} (${typeof texto})`, () => assert.equal(parseNumero(texto), n))
 })

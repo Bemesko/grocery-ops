@@ -117,7 +117,6 @@ const casos: Record<string, Caso> = {
   lerEmbalagem: caso(g.textoDeEmbalagem, (r, x) => r.lerEmbalagem(x)),
   formatarEmbalagem: caso(g.embalagem, (r, e) => r.formatarEmbalagem(e)),
   lerUnidade: caso(g.textoDeEmbalagem, (r, x) => r.lerUnidade(x.replace(/[^a-z]/gi, ''))),
-  numeroDaMedida: caso(g.embalagem, (r, e) => r.numeroDaMedida(String(e.qtd), e.unidade)),
   baseDe: caso(g.embalagem, (r, e) => r.baseDe(e.unidade)),
   conteudoBase: caso(g.embalagem, (r, e) => r.conteudoBase(e)),
   precoBase: caso(fc.tuple(centavos(20_000), g.embalagem), (r, [p, e]) => r.precoBase(p, e)),

@@ -14,7 +14,8 @@
 import { parse, type HTMLElement } from 'node-html-parser'
 import { lerChave } from '../../shared/utils/chaveNfce.ts'
 import type { LinhaNotaLida, NotaLida } from '../../shared/utils/notaFiscal.ts'
-import { parseDinheiro, parseNumero } from '../../shared/utils/texto.ts'
+import { parseNumero } from '../../shared/utils/numero.ts'
+import { parseDinheiro } from '../../shared/utils/texto.ts'
 
 export type TipoPagina =
   /** Página detalhada: desconto e EAN por item. */

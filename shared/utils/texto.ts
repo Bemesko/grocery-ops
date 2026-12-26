@@ -1,6 +1,7 @@
 // Usado no front e na API (Nuxt importa shared/utils nos dois lados).
 import { diasEntre, hojeSP } from './datas.ts'
-import { lerUnidade, numeroDaMedida } from './embalagem.ts'
+import { lerUnidade } from './embalagem.ts'
+import { parseNumero } from './numero.ts'
 
 /** Chave de comparação de nomes: minúsculo, sem acento, espaços colapsados. */
 export function normalizarNome(nome: string): string {
@@ -18,17 +19,6 @@ export function limparNome(nome: string): string {
   return s.charAt(0).toLocaleUpperCase('pt-BR') + s.slice(1)
 }
 
-/** "1.234,56", "4,59", "4.59", "R$ 10" → número. Vírgula presente = decimal brasileiro. */
-export function parseNumero(texto: string | number | null | undefined): number | null {
-  if (texto === null || texto === undefined) return null
-  if (typeof texto === 'number') return Number.isFinite(texto) ? texto : null
-  let s = texto.replace(/R\$/i, '').replace(/\s/g, '')
-  if (!s) return null
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.')
-  const n = Number(s)
-  return Number.isFinite(n) ? n : null
-}
-
 /** Texto em reais → centavos. */
 export function parseDinheiro(texto: string | number | null | undefined): number | null {
   const n = parseNumero(texto)
@@ -41,12 +31,12 @@ export function parseDinheiro(texto: string | number | null | undefined): number
  * unidade, "2 pacotes" num item por kg), null.
  */
 export function quantidadeDoTexto(texto: string | null | undefined, unidadeDoItem: 'un' | 'kg'): number | null {
-  const m = /(\d+(?:[.,]\d+)?)\s*(\p{L}*)/u.exec(texto ?? '')
+  const m = /(\d+(?:[.,]\d+)*)\s*(\p{L}*)/u.exec(texto ?? '')
   if (!m) return null
   const unidade = m[2] ? lerUnidade(m[2]) : unidadeDoItem
   // Palavra que não é medida ("pacotes") conta unidades.
-  const n = numeroDaMedida(m[1]!, unidade ?? 'un')
-  if (!(n > 0)) return null
+  const n = parseNumero(m[1]!)
+  if (!n) return null
   if (unidadeDoItem === 'un') return unidade === null || unidade === 'un' ? n : null
   return unidade === 'kg' ? n : unidade === 'g' ? n / 1000 : null
 }
