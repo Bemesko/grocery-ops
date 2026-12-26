@@ -96,15 +96,16 @@ export async function useDb(): Promise<Sql> {
 const PRONTO_TEMPO_LIMITE_MS = 2000
 
 /**
- * O que "pronto para receber tráfego" quer dizer no /readyz. Rejeita se o app não estiver pronto.
- *
- * TODO(Bernardo): a regra abaixo é a mínima (o banco responde). Decida se fica assim ou se as
- * migrações também contam (`await useDb()` antes da consulta): veja a descrição do PR.
+ * O que "pronto para receber tráfego" quer dizer no /readyz: migrações aplicadas e banco respondendo
+ * agora. Com uma migração quebrada, o pod novo nunca entra no Service e a versão anterior fica no ar.
+ * Rejeita se o app não estiver pronto.
  */
 async function verificarProntidao() {
   // `suppressTracing`: a sonda roda a cada poucos segundos e não deve virar trace.
   await context.with(suppressTracing(context.active()), async () => {
-    await conectar()`select 1`
+    // O useDb só espera as migrações da subida: depois delas não consulta o banco, daí o select.
+    const sql = await useDb()
+    await sql`select 1`
   })
 }
 

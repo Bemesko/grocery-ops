@@ -16,7 +16,7 @@ PWA de lista de compras e acompanhamento do carrinho no mercado. Roda no cluster
 
 ```
 app/            front (Vue): app.vue, pages/
-server/routes/  /healthz (o processo responde) e /readyz (o banco responde)
+server/routes/  /healthz (o processo responde) e /readyz (o banco responde e está migrado)
 server/api/     API (lista, itens, compras, saldo, gastos, importação)
 server/db/      migrações do Postgres
 shared/         código usado no front e na API (texto, busca, orçamento, tipos)

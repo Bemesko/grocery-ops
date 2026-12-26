@@ -39,13 +39,12 @@ async function portaLivre(): Promise<number> {
   })
 }
 
-async function esperar(url: string, processo: ChildProcess, log: string[]) {
+async function esperar(url: string, rota: string, processo: ChildProcess, log: string[]) {
   const limite = Date.now() + 60_000
   while (Date.now() < limite) {
     if (processo.exitCode !== null) throw new Error(`O app saiu (${processo.exitCode}):\n${log.join('')}`)
     try {
-      // /api/categorias só responde depois das migrações aplicadas.
-      const r = await fetch(`${url}/api/categorias`)
+      const r = await fetch(`${url}${rota}`)
       if (r.ok) return
     } catch {
       // ainda subindo
@@ -78,7 +77,17 @@ export const TABELAS = [
 export async function iniciarAmbiente(
   env: Record<string, string> = {},
   /** `portaBanco`: por onde o app chega ao banco (uma ponte que o teste derruba); os testes vão direto. */
-  { portaBanco }: { portaBanco?: number } = {},
+  {
+    portaBanco,
+    antesDeSubir,
+    rotaDeSubida = '/api/categorias',
+  }: {
+    portaBanco?: number
+    /** Roda com o banco criado e vazio, antes de o app subir. */
+    antesDeSubir?: (urlBanco: string) => Promise<void>
+    /** A rota que diz que o app subiu; a padrão só responde depois das migrações aplicadas. */
+    rotaDeSubida?: string
+  } = {},
 ): Promise<Ambiente> {
   if (!existsSync(SERVIDOR)) throw new Error('Falta o build do app: rode `make build-app` antes dos testes.')
   const banco = `grocery_teste_${process.pid}_${Date.now().toString(36)}`
@@ -88,6 +97,7 @@ export async function iniciarAmbiente(
   urlBanco.pathname = `/${banco}`
   const urlBancoApp = new URL(urlBanco)
   if (portaBanco) urlBancoApp.host = `127.0.0.1:${portaBanco}`
+  await antesDeSubir?.(urlBanco.toString())
 
   const [ha, sefaz, porta] = await Promise.all([iniciarHaFalso(), iniciarSefazFalsa(), portaLivre()])
   const url = `http://127.0.0.1:${porta}`
@@ -112,7 +122,7 @@ export async function iniciarAmbiente(
   })
   processo.stdout?.on('data', (d) => log.push(String(d)))
   processo.stderr?.on('data', (d) => log.push(String(d)))
-  await esperar(url, processo, log)
+  await esperar(url, rotaDeSubida, processo, log)
 
   const sql = postgres(urlBanco.toString(), { max: 2, onnotice: () => {} })
   return {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import net from 'node:net'
 import { after, before, describe, it } from 'node:test'
+import postgres from 'postgres'
 import { iniciarAmbiente, type Ambiente } from '../apoio/ambiente.ts'
 
 const URL_ADMIN = process.env.TESTE_DATABASE_URL ?? 'postgres://app:app@127.0.0.1:5432/app'
@@ -49,15 +50,15 @@ after(async () => {
   await ponte?.fechar()
 })
 
-async function consultar(rota: string) {
-  const r = await fetch(`${amb.url}${rota}`)
+async function consultar(rota: string, base = amb.url) {
+  const r = await fetch(`${base}${rota}`)
   return { status: r.status, corpo: await r.text() }
 }
-async function esperarPronto(status: number) {
+async function esperarPronto(status: number, base = amb.url) {
   const limite = Date.now() + 30_000
   let ultimo = 0
   while (Date.now() < limite) {
-    ultimo = (await consultar('/readyz')).status
+    ultimo = (await consultar('/readyz', base)).status
     if (ultimo === status) return
     await new Promise((ok) => setTimeout(ok, 250))
   }
@@ -95,5 +96,25 @@ describe('prontidão', () => {
   it('volta a 200 sozinho quando o banco volta', async () => {
     ponte.mudar('ok')
     await esperarPronto(200)
+  })
+
+  it('responde 503 com o banco no ar enquanto as migrações não terminam', async () => {
+    // Segura a trava que o migrar() pede (server/utils/db.ts): a migração fica esperando.
+    let trava!: postgres.Sql
+    const outro = await iniciarAmbiente({}, {
+      rotaDeSubida: '/healthz',
+      antesDeSubir: async (urlBanco) => {
+        trava = postgres(urlBanco, { max: 1 })
+        await trava`select pg_advisory_lock(7316001)`
+      },
+    })
+    try {
+      assert.deepEqual(await consultar('/readyz', outro.url), { status: 503, corpo: '' })
+      await trava`select pg_advisory_unlock(7316001)`
+      await esperarPronto(200, outro.url)
+    } finally {
+      await trava.end()
+      await outro.encerrar()
+    }
   })
 })
