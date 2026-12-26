@@ -184,6 +184,24 @@ describe('página com partes faltando', () => {
     return l.nota
   }
 
+  it('dados do consumidor não são lidos nem quando aparecem onde a leitura procura outra coisa', () => {
+    const consumidor = '<div><h4>Consumidor</h4><div><div class="txtTopo">FULANO</div><div>CNPJ: 99.888.777/0001-66</div></div></div>'
+    const s = nota(troca(simples, ['<div class="txtCenter">', `${consumidor}<div class="txtCenter">`]))
+    assert.deepEqual([s.emitente, s.cnpj], ['MERCADO EXEMPLO DE TESTE LTDA', '11222333000181'])
+    const campos = '<label>Nome / Razão Social</label><span>FULANO</span><label>CNPJ</label><span>99.888.777/0001-66</span>'
+    for (const bloco of [`<fieldset><legend>Destinatário</legend>${campos}</fieldset>`, `<div id="DestRem">${campos}</div>`]) {
+      const d = nota(troca(detalhada, ['<div id="Emitente" class="GeralXslt">', `<div id="Emitente" class="GeralXslt">${bloco}`]))
+      assert.deepEqual([d.emitente, d.cnpj], ['MERCADO EXEMPLO DE TESTE LTDA', '11222333000181'], bloco)
+    }
+  })
+  it('os totais da nota valem mais que a soma dos itens', () => {
+    const s = nota(troca(simples, ['38,31', '40,00'], ['>0,40<', '>1,00<'], ['class="totalNumb txtMax">37,91', 'class="totalNumb txtMax">38,50']))
+    assert.deepEqual([s.total, s.desconto, s.aPagar], [4000, 100, 3850])
+    const d = nota(troca(detalhada, ['Produtos </label><span>10,770', 'Produtos </label><span>12,000'], ['Descontos</label><span>0,400', 'Descontos</label><span>1,000']))
+    assert.deepEqual([d.total, d.desconto, d.aPagar], [1200, 100, 1037])
+    // 2 × 1,69 com o total arredondado pela loja: vale o unitário impresso.
+    assert.equal(nota(troca(detalhada, ['3,380', '3,500'])).itens[0]!.unitario, 169)
+  })
   it('limite e verificação, pela URL ou pelo texto, valem antes de qualquer nota', () => {
     assert.equal(detectarPagina(simples, 'https://x/MaximoRequisicoesExcedidas.aspx'), 'limite')
     assert.equal(detectarPagina('Numero excessivo de requisições'), 'limite')
