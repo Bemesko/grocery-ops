@@ -35,6 +35,22 @@ jobs:
       - name: Tipos do app, do servidor e dos testes (make tipos)
         run: make tipos
 
+  # Um conserto diz qual release ele conserta (scripts/check-fixes-release.sh): alimenta a % de releases que dão certo
+  # no homelab. Editou a descrição? Rode só este job de novo.
+  fixes-release:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: O conserto diz qual release ele conserta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: ./scripts/check-fixes-release.sh "${NUMBER}"
+
   # Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de
   # produção, um Postgres de serviço e o HA e a SEFAZ falsos. Roda nos PRs, na main e sob demanda.
   app:
@@ -109,7 +125,7 @@ jobs:
   # O único check pensado para ser obrigatório na main: um job pulado não pode travar o PR.
   ci-ok:
     if: always()
-    needs: [lint, app, mutacao, plataforma]
+    needs: [lint, fixes-release, app, mutacao, plataforma]
     runs-on: ubuntu-26.04
     steps:
       - name: Todos os jobs passaram ou foram pulados

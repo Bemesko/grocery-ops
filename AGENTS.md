@@ -19,6 +19,7 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 
 # Restrições
 
+- PR que conserta algo publicado leva na descrição `Fixes-release: #85` (o PR que quebrou), `Fixes-release: v1.2.0` (a versão) ou `Fixes-release: none` (não conserta um release). O CI cobra (`scripts/check-fixes-release.sh`)
 - **Quando um teste de arquitetura falhar, conserte a mudança, não o teste.** NUNCA acrescente uma exceção, nem afrouxe, pule ou apague uma regra de `tests/arquitetura` ou de `tests/tipos`, sem o dono ter aprovado aquela mudança na conversa. Se a regra parecer errada ou não puder ser cumprida, pare e pergunte. CI verde nunca é o motivo
 - A imagem da app nunca é escrita aqui: nada de `images:` em `deploy/base`
 - Repo e pacote GHCR públicos (o ArgoCD não tem credencial para a conta pessoal)
