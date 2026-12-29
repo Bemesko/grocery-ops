@@ -43,4 +43,5 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 - Fixtures de NFC-e são sempre fictícias (`tests/fixtures`): nunca uma nota real
 - `make run`: imagem de produção com raiz read-only, como no cluster, com o Postgres do `make db`
 - CI `npm-fixado`: o Renovate está preso no npm 11 (`constraints` no `renovate.json`). O job falha, em qualquer PR, quando o npm 12 passa a aceitar o que hoje recusa: aí é tirar a fixação
+- CI `unimport-fixado`: o `unimport` está preso na 7.1 (`overrides` no `package.json` e limite no `renovate.json`). O job falha, em qualquer PR, quando a versão mais nova voltar a inserir os imports: aí é tirar as duas entradas
 - CI `plataforma` (workflow compartilhado `lib-app-ci` do homelab): contrato de `deploy/base` e, num k3s com um Postgres e um coletor, `/healthz`, `/readyz` acompanhando o banco, API com o seed e traces e métricas chegando
