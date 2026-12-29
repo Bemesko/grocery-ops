@@ -42,4 +42,5 @@ PWA de lista de compras e acompanhamento do carrinho (`grocery-ops`), publicado 
 - Regra nova em `shared/utils`: além dos exemplos, escreva uma propriedade (`tests/propriedades`, com `fast-check` e os geradores de `tests/apoio/geradores*.ts`; `make unit` roda). Ela vem da especificação, não do código: cite a seção. Se depende de um caso raro, conte quantas vezes ele apareceu. Falhou? A saída traz a semente e o menor caso, que vira também um teste de exemplo
 - Fixtures de NFC-e são sempre fictícias (`tests/fixtures`): nunca uma nota real
 - `make run`: imagem de produção com raiz read-only, como no cluster, com o Postgres do `make db`
+- CI `npm-fixado`: o Renovate está preso no npm 11 (`constraints` no `renovate.json`). O job falha, em qualquer PR, quando o npm 12 passa a aceitar o que hoje recusa: aí é tirar a fixação
 - CI `plataforma` (workflow compartilhado `lib-app-ci` do homelab): contrato de `deploy/base` e, num k3s com um Postgres e um coletor, `/healthz`, `/readyz` acompanhando o banco, API com o seed e traces e métricas chegando
