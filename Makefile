@@ -19,7 +19,7 @@ DB_NETWORK := grocery-ops
 DB_URL := postgres://app:app@$(DB_CONTAINER):5432/app
 DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 
-.PHONY: help deps lint validate release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app npm-fixado
+.PHONY: help deps lint validate release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app npm-fixado unimport-fixado
 
 help: ## Lista os targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ tipos: ## Checagem de tipos do app, do servidor e dos testes, e as regras que de
 
 npm-fixado: ## Falha quando a fixação "npm <12" do renovate.json já pode sair (usa a rede)
 	$(NODE_RUN) $(NODE_IMAGE) ./scripts/check-npm-pin.sh
+
+unimport-fixado: ## Falha quando a fixação do unimport na 7.1 já pode sair (usa a rede)
+	$(NODE_RUN) $(NODE_IMAGE) ./scripts/check-unimport-pin.sh
 
 # Demora minutos: fora do `make test`. Com BASE=origin/main, só o que o diff alcança (o que o CI faz no PR).
 mutacao: ## Estraga as regras de propósito e confere que algum teste percebe (BASE=origin/main: só o que mudou)

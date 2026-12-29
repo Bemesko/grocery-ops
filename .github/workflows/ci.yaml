@@ -61,6 +61,16 @@ jobs:
       - name: A fixação do npm ainda é necessária? (make npm-fixado)
         run: make npm-fixado
 
+  # O unimport está preso na 7.1 (package.json) enquanto a versão nova perder auto-imports. Quando corrigirem, todo
+  # PR fica vermelho até a fixação sair, de propósito.
+  unimport-fixado:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: A fixação do unimport ainda é necessária? (make unimport-fixado)
+        run: make unimport-fixado
+
   # Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de
   # produção, um Postgres de serviço e o HA e a SEFAZ falsos. Roda nos PRs, na main e sob demanda.
   app:
@@ -135,7 +145,7 @@ jobs:
   # O único check pensado para ser obrigatório na main: um job pulado não pode travar o PR.
   ci-ok:
     if: always()
-    needs: [lint, fixes-release, npm-fixado, app, mutacao, plataforma]
+    needs: [lint, fixes-release, npm-fixado, unimport-fixado, app, mutacao, plataforma]
     runs-on: ubuntu-26.04
     steps:
       - name: Todos os jobs passaram ou foram pulados
