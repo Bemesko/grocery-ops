@@ -1,7 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Atualizações do app (Bemesko/homelab, docs/adr/021): o preset compartilhado, agrupado por stack. Sem automerge aqui.",
+  "description": "Atualizações do app (Bemesko/homelab, docs/adr/021): o preset compartilhado, agrupado por stack. Sem automerge aqui. npm <12: o 12 recusa o @parcel/watcher-wasm ao recalcular o lockfile (EALLOWREMOTE); tire quando scripts/check-npm-pin.sh mandar.",
   "extends": ["github>Bemesko/homelab//renovate/default"],
+  "constraints": { "npm": "<12" },
   "packageRules": [
     {
       "description": "O Nuxt anda junto",
