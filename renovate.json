@@ -5,6 +5,11 @@
   "constraints": { "npm": "<12" },
   "packageRules": [
     {
+      "description": "unimport 7.2.x deixa de inserir os auto-imports em server/utils (ReferenceError na API); o override do package.json prende na 7.1",
+      "matchPackageNames": ["unimport"],
+      "allowedVersions": "<7.2.0"
+    },
+    {
       "description": "O Nuxt anda junto",
       "groupName": "nuxt",
       "matchPackageNames": ["nuxt", "/^@nuxt\\//", "vue", "/^@vite-pwa\\//"]
