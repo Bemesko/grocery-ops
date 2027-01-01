@@ -14,30 +14,58 @@ PWA de lista de compras e acompanhamento do carrinho no mercado. Roda no cluster
 - **Postgres** qualquer, via `DATABASE_URL`; o schema é migrado pelo app na subida ([server/db/migracoes.ts](server/db/migracoes.ts)). No cluster ele vem da plataforma do homelab.
 - **OpenTelemetry**: traces (HTTP da API e cada consulta ao Postgres) e métricas (HTTP, runtime do Node e de negócio: compras, valor, itens do carrinho) por OTLP. O SDK fica em [otel/](otel/instrumentation.mjs) e só liga com `OTEL_EXPORTER_OTLP_ENDPOINT`. Logs saem em JSON no stdout com `trace_id`.
 
-```
-app/            front (Vue): app.vue, pages/
-server/routes/  /healthz (o processo responde) e /readyz (o banco responde e está migrado)
-server/api/     API (lista, itens, compras, saldo, gastos, importação)
-server/db/      migrações do Postgres
-shared/         código usado no front e na API (texto, busca, orçamento, tipos)
-docs/           especificação da v1 e modelo de CSV
-public/         estáticos (icon.svg → ícones do PWA)
-otel/           SDK do OpenTelemetry (pacote próprio, carregado com node --import)
-deploy/base/    o que o app entrega ao cluster: Deployment e Service (o resto é da plataforma do homelab)
-```
+<!-- generated:estrutura -->
+| Pasta | O que tem |
+| --- | --- |
+| `.github` | workflows do CI e da release |
+| `app` | front (Vue): páginas, componentes e a fila das mudanças feitas sem conexão |
+| `deploy/base` | o que o app entrega ao cluster: Deployment e Service |
+| `docs` | especificação, direção do produto, referência gerada e modelo do CSV |
+| `otel` | SDK do OpenTelemetry (pacote próprio, carregado com `node --import`) |
+| `public` | estáticos; o `icon.svg` vira os ícones do PWA |
+| `scripts` | ferramentas, conferências do CI e o gerador desta documentação |
+| `server/api` | rotas da API |
+| `server/db` | migrações do Postgres |
+| `server/plugins` | o que roda na subida: migrações, telemetria e as rodadas da Alexa |
+| `server/routes` | sondas `/healthz` e `/readyz` |
+| `server/utils` | acesso ao banco, à SEFAZ e ao Home Assistant |
+| `shared/contratos` | formato das respostas da API (`zod`) |
+| `shared/types` | tipos da API |
+| `shared/utils` | regras de cálculo puras, usadas no front e na API |
+| `tests` | testes, um diretório por camada |
+<!-- /generated -->
 
 ## Desenvolvimento (WSL)
 
 Não precisa instalar Node: o `npm` roda via Docker na mesma imagem do `Dockerfile`, fixada por digest.
 
-```bash
-make deps && pre-commit install   # uma vez: ferramentas de validação
-make install                      # npm ci
-make db                           # Postgres local em container (dados em .data/postgres)
-make dev                          # http://localhost:3000 (sobe o make db)
-make run                          # imagem de produção em http://localhost:8080 (raiz read-only, como no cluster)
-make test                         # pre-commit (com kubeconform/kube-linter de deploy/base) e testes das regras
-```
+Uma vez: `make deps && pre-commit install` e `make install`. Depois, `make dev`, com o app em `http://localhost:3000`.
+
+<!-- generated:comandos -->
+| Comando | O que faz |
+| --- | --- |
+| `make help` | Lista os targets |
+| `make deps` | Instala as ferramentas (versões e sha256 fixados) em ~/.local/bin |
+| `make lint` | Todos os hooks do pre-commit em todos os arquivos |
+| `make docs` | Reescreve os blocos gerados da documentação (scripts/gerar-docs.ts) |
+| `make validate` | kubeconform + kube-linter em deploy/base |
+| `make release-anterior` | Extrai o código da última release em .cache/release/&lt;tag> |
+| `make unit` | Testes das regras, da arquitetura e da comparação com a release com node --test (instala as dependências se faltarem) |
+| `make tipos` | Checagem de tipos do app, do servidor e dos testes, e as regras que dependem dela |
+| `make npm-fixado` | Falha quando a fixação "npm &lt;12" do renovate.json já pode sair (usa a rede) |
+| `make unimport-fixado` | Falha quando a fixação do unimport na 7.1 já pode sair (usa a rede) |
+| `make mutacao` | Estraga as regras de propósito e confere que algum teste percebe (BASE=origin/main: só o que mudou) |
+| `make test` | Tudo que roda sem cluster (o lint já inclui o validate) |
+| `make build-app` | nuxt build no container (o .output dos testes de integração e do Playwright) |
+| `make integracao` | Testes de integração e de contrato (API, HA e SEFAZ falsos) |
+| `make e2e-app` | Playwright no celular (375 px): lista, mercado, nota fiscal, gastos e ajustes |
+| `make install` | npm ci no container Node fixado |
+| `make db` | Sobe o Postgres local em background (porta 5432) |
+| `make db-stop` | Para o Postgres local (os dados ficam em .data/postgres) |
+| `make dev` | Nuxt em modo dev em http://localhost:3000 (rode `make install` antes) |
+| `make build` | Build da imagem de produção (a mesma do release) |
+| `make run` | Sobe a imagem de produção em http://localhost:8080 |
+<!-- /generated -->
 
 O service worker só é gerado no build de produção. Para testar a instalação do PWA, use `make run` ou o próprio cluster, que serve via HTTPS da tailnet.
 
@@ -81,19 +109,36 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 O workflow [release](.github/workflows/release.yaml) publica `ghcr.io/bemesko/grocery-ops:vX.Y.Z`, cria o GitHub Release e avisa o homelab, que abre o PR com a tag e o digest. Nada é commitado neste repo.
 
-O CI ([ci.yaml](.github/workflows/ci.yaml)) roda o pre-commit, os testes e o workflow compartilhado do homelab, que confere o contrato e sobe o app num k3s.
-
 ### O que o app espera do cluster
 
-| | |
-|---|---|
+<!-- generated:plataforma -->
+| O que o app espera | Valor |
+| --- | --- |
 | Porta | `8080`, exposta pelo Service `grocery-ops` na 80 |
-| Saúde | `GET /healthz`: o processo responde. `GET /readyz`: o banco responde e as migrações foram aplicadas (503 sem isso) |
-| Usuário | não-root (`node`, uid 1000); raiz somente leitura, `/tmp` em `emptyDir` |
-| Banco | Secret `grocery-ops-postgres-app`, chave `uri`: qualquer Postgres serve |
-| Telemetria | ConfigMap opcional `grocery-ops-otel` com variáveis `OTEL_*` |
-| Lista da Alexa | Secret opcional `grocery-ops-alexa` com `HA_URL`, `HA_TOKEN` e `HA_TODO_ENTITY` |
-| Repo e imagem | públicos: o ArgoCD não tem credencial para a conta pessoal |
+| Liveness | `GET /healthz`: O processo responde |
+| Readiness | `GET /readyz`: Prontidão: 200 com o banco respondendo e migrado, 503 sem isso, sempre sem corpo |
+| Usuário | uid 1000, com a raiz somente leitura; grava só em `/tmp` |
+| Secret `grocery-ops-postgres-app` | o banco: qualquer Postgres serve; chave `uri` |
+| ConfigMap `grocery-ops-otel` (opcional) | destino e ajustes da telemetria (`OTEL_*`) |
+| Secret `grocery-ops-alexa` (opcional) | a lista da Alexa (`HA_URL`, `HA_TOKEN` e `HA_TODO_ENTITY`) |
+<!-- /generated -->
+
+## O que o CI confere
+
+<!-- generated:verificacoes -->
+| Job do CI | O que confere |
+| --- | --- |
+| `lint` | Os hooks do pre-commit, os tipos e os testes que não precisam do app no ar |
+| `fixes-release` | Um conserto diz qual release ele conserta (scripts/check-fixes-release.sh): alimenta a % de releases que dão certo no homelab |
+| `npm-fixado` | O Renovate usa o npm 11 enquanto o 12 não resolver o lockfile (renovate.json) |
+| `unimport-fixado` | O unimport está preso na 7.1 (package.json) enquanto a versão nova perder auto-imports |
+| `app` | Integração, contrato e Playwright (tests/integracao, tests/e2e-app) com o build de produção, um Postgres de serviço e o HA e a SEFAZ falsos |
+| `mutacao` | Teste de mutação só do que o PR mudou |
+| `plataforma` | O workflow compartilhado do homelab (docs/adr/033 de lá): deploy/base segue o contrato da plataforma e, num k3s com um Postgres e um coletor, o app fica Available, /healthz e /readyz respondem, /readyz acompanha o banco, a API lê o seed das migrações e a telemetria chega |
+| `ci-ok` | O único check pensado para ser obrigatório na main: um job pulado não pode travar o PR |
+
+Hooks do pre-commit: `trailing-whitespace`; `end-of-file-fixer`; `mixed-line-ending`; `check-merge-conflict`; `check-executables-have-shebangs`; `check-yaml`; `check-json`; `detect-private-key`; gitleaks em todo arquivo versionado (segredos e dados pessoais); `yamllint`; `shellcheck`; `shfmt`; `actionlint`; kubeconfig não pode ser commitado; segredos do app ficam no homelab, criptografados; CSV de compras não pode ser commitado; kubeconform + kube-linter em deploy/.
+<!-- /generated -->
 
 ## Lista da Alexa
 

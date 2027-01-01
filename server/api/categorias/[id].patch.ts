@@ -1,3 +1,4 @@
+// Renomeia uma categoria.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const corpo = await lerCorpo(event)

@@ -1,6 +1,6 @@
 import type { Configuracao } from '../../../shared/types/api'
 
-// O dia preferencial muda os budgets na hora (nada fica gravado por semana).
+// Muda o dia preferencial de ida ao mercado. O dia preferencial muda os budgets na hora (nada fica gravado por semana).
 export default defineEventHandler(async (event): Promise<Configuracao> => {
   const corpo = await lerCorpo(event)
   const p = inteiro(corpo.diaPreferido, 'diaPreferido', { obrigatorio: true })!

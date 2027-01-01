@@ -1,4 +1,4 @@
-// O app chama ao abrir: traz o que foi pedido para a Alexa sem esperar a próxima rodada.
+// Traz o que foi pedido para a Alexa sem esperar a próxima rodada.
 // Rodada recente (menos de 15 s) não chama o HA de novo.
 export default defineEventHandler(async () => {
   const atual = estadoAlexa()

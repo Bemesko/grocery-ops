@@ -1,3 +1,4 @@
+// Põe um item no carrinho.
 export default defineEventHandler(async (event) => {
   const compraId = idDaRota(event)
   const corpo = await lerCorpo(event)

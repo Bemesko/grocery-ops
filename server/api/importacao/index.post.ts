@@ -1,4 +1,4 @@
-// Corpo: { arquivo, conteudo, confirmar }. Sem `confirmar`, só devolve a prévia.
+// Importa um histórico de compras em CSV, ou só mostra a prévia. Corpo: { arquivo, conteudo, confirmar }. Sem `confirmar`, só devolve a prévia.
 // Com erros em qualquer linha, nada é gravado.
 export default defineEventHandler(async (event) => {
   const corpo = await lerCorpo(event)

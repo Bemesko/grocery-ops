@@ -40,6 +40,7 @@ export const REGRAS = {
   'numeros-da-especificacao': 'a especificação manda: conserte o código, ou mude os dois juntos se a mudança foi pedida.',
   'citacoes-da-especificacao': 'cite o título da seção como ele está em docs/produto-v1.md.',
   'regua-nao-afrouxa': 'escreva o teste que falta em vez de baixar a nota, e conserte o código em vez de tirar a lei ou a regra.',
+  'documentos-gerados': 'rode `make docs` e faça commit do resultado. Mude a fonte, nunca o bloco gerado.',
   'testes-de-verdade': 'conserte o teste ou o código. Um teste pulado, sem `await` no fc.assert ou sem verificação fica verde sem conferir nada.',
 } as const
 export type Regra = keyof typeof REGRAS

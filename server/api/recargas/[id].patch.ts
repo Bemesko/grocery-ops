@@ -1,6 +1,6 @@
 import type { RecargaMensal } from '../../../shared/utils/recargas'
 
-// Mudar o valor ou o dia encerra a linha e abre outra, para o que já caiu não mudar.
+// Altera uma recarga mensal. Mudar o valor ou o dia encerra a linha e abre outra, para o que já caiu não mudar.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const corpo = await lerCorpo(event)

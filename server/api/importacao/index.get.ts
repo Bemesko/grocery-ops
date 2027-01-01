@@ -1,3 +1,4 @@
+// As importações de histórico, com quantas compras e quanto cada uma trouxe.
 export default defineEventHandler(async () => {
   const sql = await useDb()
   return sql`

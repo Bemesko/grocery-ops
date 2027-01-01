@@ -9,6 +9,8 @@ export interface Rota {
   metodo: string
   /** Com os parâmetros como no Nuxt: /api/itens/[id]. */
   caminho: string
+  /** Da raiz do repositório. */
+  arquivo: string
 }
 
 export const rotas: Rota[] = readdirSync(PASTA, { recursive: true, encoding: 'utf8' })
@@ -16,7 +18,7 @@ export const rotas: Rota[] = readdirSync(PASTA, { recursive: true, encoding: 'ut
   .map((a) => {
     const [, caminho, metodo] = /^(.*)\.(get|post|put|patch|delete)\.ts$/.exec(a) ?? []
     if (!caminho || !metodo) throw new Error(`server/api/${a}: o nome do arquivo tem de dizer o método (ex.: index.get.ts)`)
-    return { metodo: metodo.toUpperCase(), caminho: `/api/${caminho}`.replace(/\/index$/, '') }
+    return { metodo: metodo.toUpperCase(), caminho: `/api/${caminho}`.replace(/\/index$/, ''), arquivo: `server/api/${a}` }
   })
   .sort((a, b) => `${a.caminho} ${a.metodo}`.localeCompare(`${b.caminho} ${b.metodo}`))
 

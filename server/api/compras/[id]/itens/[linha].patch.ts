@@ -1,3 +1,4 @@
+// Corrige uma linha do carrinho.
 export default defineEventHandler(async (event) => {
   const compraId = idDaRota(event)
   const linhaId = idDaRota(event, 'linha')

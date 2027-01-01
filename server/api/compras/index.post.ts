@@ -1,3 +1,4 @@
+// Começa uma compra. Só pode haver uma em andamento.
 export default defineEventHandler(async (event) => {
   const corpo = await lerCorpo(event)
   const sql = await useDb()

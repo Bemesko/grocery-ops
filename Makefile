@@ -19,7 +19,7 @@ DB_NETWORK := grocery-ops
 DB_URL := postgres://app:app@$(DB_CONTAINER):5432/app
 DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 
-.PHONY: help deps lint validate release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app npm-fixado unimport-fixado
+.PHONY: help deps lint validate docs release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app npm-fixado unimport-fixado
 
 help: ## Lista os targets
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -29,6 +29,10 @@ deps: ## Instala as ferramentas (versões e sha256 fixados) em ~/.local/bin
 
 lint: ## Todos os hooks do pre-commit em todos os arquivos
 	pre-commit run --all-files
+
+docs: ## Reescreve os blocos gerados da documentação (scripts/gerar-docs.ts)
+	@test -d node_modules || $(NODE_RUN) $(NODE_IMAGE) npm ci --ignore-scripts
+	$(NODE_RUN) $(NODE_IMAGE) node scripts/gerar-docs.ts
 
 validate: ## kubeconform + kube-linter em deploy/base
 	./scripts/validate-manifests.sh
