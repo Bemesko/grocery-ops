@@ -116,6 +116,7 @@ A lista é o que a casa precisa; a ida ao mercado leva só uma parte. Preparar a
 - **Total oficial**: com o total da nota (digitado ou lido da NFC-e), ele é o total da compra para o orçamento, o saldo, os Gastos e o histórico. As categorias e os itens continuam somando os itens; a diferença entre a nota e os itens aparece como a linha "Diferença da nota" nas categorias (em Gastos e no detalhe da compra), sem ser distribuída entre os itens. Sem nota, vale a soma dos itens.
 - Itens comprados saem da lista; os não comprados ficam, e a seleção "nesta ida" é limpa.
 - Histórico de compras: lista de compras finalizadas, com detalhe e edição (corrigir preço ou quantidade depois). Corrigir a data dá o mesmo saldo que registrar com a data certa; data futura é recusada. "Cancelar" uma compra em andamento descarta os itens e a nota dela: a nota pode ser registrada de novo. "Excluir compra" apaga uma compra finalizada, com os itens e a nota dela; a lista não muda e não dá para desfazer (a compra em andamento se cancela).
+- **Compra manual** (#65): em Compras, "Compra sem itens (só o total)" registra uma compra esquecida ou feita sem o app, só com mercado, dia (nunca no futuro) e total. Entra finalizada, com o total informado como o total oficial, e conta no orçamento e no saldo.
 - Nota fiscal: ver "Nota fiscal (NFC-e)".
 
 ### Nota fiscal (NFC-e)
@@ -135,12 +136,12 @@ A lista é o que a casa precisa; a ida ao mercado leva só uma parte. Preparar a
 
 ### Gastos (analisar)
 
-Por mês (o ciclo do VR) ou por trimestre civil (T4 = out–dez), escolhidos num alternador:
+Por mês (o ciclo do VR), trimestre (T4 = out–dez), semestre (S1 = jan–jun) ou ano civil (#63), escolhidos num alternador:
 
-- total gasto e número de compras; no trimestre, média por mês e barras mês a mês (tocar abre o mês);
+- total gasto e número de compras; nos períodos de vários meses, média por mês e barras mês a mês (tocar abre o mês);
 - **semana a semana** (só no mês): orçamento × gasto de cada semana do ciclo, com o acumulado do mês num gráfico (gasto acumulado × orçamento acumulado). O orçamento de cada semana é reconstruído a partir do saldo (ver "Orçamento"); sem ajuste de saldo no mês, só o gasto;
 - itens que mais pesaram: top 10 por valor, com % do total;
-- gasto por categoria, em barras; tocar numa categoria abre a distribuição de todos os itens dela no período;
+- gasto por categoria, em barras, com as compras manuais na linha "Compras sem itens"; tocar numa categoria abre a distribuição de todos os itens dela no período;
 - % do gasto fora da lista (só compras em que isso é conhecido).
 
 Detalhe do item: último preço em cada mercado e as últimas compras, com a embalagem, o preço por kg/L/un e a marca de reduflação.
@@ -265,4 +266,4 @@ Linhas com o mesmo `data` + `mercado` (+ `compra`) formam uma compra. Fluxo: env
 - **Migrações**: SQL versionado em [server/db/migracoes.ts](../server/db/migracoes.ts), aplicado na subida com advisory lock. O driver é o `postgres` (porsager), sem ORM.
 - **Desenvolvimento local**: `make db` sobe um Postgres em container; `make dev` e `make run` apontam para ele.
 - **Busca de nomes parecidos**: roda no cliente sobre a lista completa de itens ([shared/utils/busca.ts](../shared/utils/busca.ts)), sem extensão no Postgres.
-- **API**: rotas REST em `server/api` por recurso (`lista`, `itens`, `compras`, `mercados`, `categorias`, `saldo`, `recargas`, `marmitas`, `gastos`, `importacao`). Estimativas e saldo saem do servidor; a projeção do orçamento ([shared/utils/budget.ts](../shared/utils/budget.ts)) roda nos dois lados, para o mercado atualizar a cada item.
+- **API**: rotas REST em `server/api` por recurso ([lista](referencia.md#rotas-da-api)). Estimativas e saldo saem do servidor; a projeção do orçamento ([shared/utils/budget.ts](../shared/utils/budget.ts)) roda nos dois lados, para o mercado atualizar a cada item.

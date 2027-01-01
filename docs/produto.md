@@ -2,7 +2,7 @@
 
 A especificação do que existe está em [produto-v1.md](produto-v1.md). Este documento diz para onde o app vai.
 
-## Onde estamos (v0.9, dezembro de 2026)
+## Onde estamos
 
 A v1 está entregue e é usada em toda compra: lista compartilhada (com a Alexa), preparar a ida com estimativa por mercado, modo mercado com o orçamento do VR, NFC-e, gastos e sugestões de recompra. Nenhuma dor grave no uso.
 
@@ -39,16 +39,6 @@ O app sabe o que falta (a lista) e o que foi comprado, mas não o que tem em cas
 ### Como saber se está funcionando
 
 Em Gastos, por mês (#104): faltas (itens que acabaram antes da compra seguinte, compras fora do dia de ida) e desperdício (R$ e itens jogados fora).
-
-## Ordem
-
-1. #99 lembrar o que pode estar acabando: usa só o que o app já calcula.
-2. #101 sinais "acabou" e "joguei fora": base para o resto.
-3. #28 Despensa e #100 aviso de que ainda tem em casa.
-4. #102 quantidade sugerida e #103 perecíveis.
-5. #104 indicadores de faltas e desperdício.
-
-A ordem viva está no [board](https://github.com/users/Bemesko/projects/2) (Area = grocery-ops).
 
 ## Fora do foco por enquanto
 

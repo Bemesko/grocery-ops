@@ -1,5 +1,7 @@
 // A documentação gerada (scripts/gerar-docs.ts) diz o que o código diz.
 import assert from 'node:assert/strict'
+import { existsSync, readdirSync } from 'node:fs'
+import { posix } from 'node:path'
 import { describe, it } from 'node:test'
 import { comandos, descrever, descricaoDaRota, DOCUMENTOS, ErroDeFonte, jobsDoCi, metricasDe, modeloDeDados, reescrever, tabela, variaveisLidas, type Modelo } from '../../scripts/gerar-docs.ts'
 import { conferir, fonte, ler, quebra, type Violacao } from './regras.ts'
@@ -20,6 +22,77 @@ describe('documentos gerados', () => {
     const bloco = (conteudo: string) => `prosa\n<!-- generated:a -->\n${conteudo}\n<!-- /generated -->\n`
     quebra(await velhos({ 'velho.md': bloco('x'), 'certo.md': bloco('novo') }, (t) => reescrever(t, { a: () => 'novo' })), 'velho.md')
     await assert.rejects(reescrever(bloco('x'), {}), ErroDeFonte)
+  })
+})
+
+/** Baixe o limite quando o texto sair do arquivo; nunca suba para caber prosa nova. O bloco gerado não conta. */
+const LIMITES: Record<string, number> = { 'AGENTS.md': 440, 'README.md': 535 }
+const LUGARES = ['AGENTS.md', 'README.md', 'docs/produto-v1.md', 'docs/produto.md', 'docs/referencia.md']
+const RAIZ = new URL('../../', import.meta.url)
+
+/** Todo documento do repositório, fora das pastas que o git ignora. */
+function documentos(pasta = ''): string[] {
+  const ignoradas = ler('.gitignore').split('\n').filter((l) => l.endsWith('/')).map((l) => l.slice(0, -1))
+  return readdirSync(new URL(pasta || '.', RAIZ), { withFileTypes: true }).flatMap((e) => {
+    const caminho = `${pasta}${e.name}`
+    if (e.isDirectory()) return e.name === '.git' || ignoradas.includes(e.name) || ignoradas.includes(caminho) ? [] : documentos(`${caminho}/`)
+    return /\.(md|mdx|markdown)$/i.test(e.name) ? [caminho] : []
+  })
+}
+
+const palavras = (texto: string) => texto.replace(/<!-- generated:.*?<!-- \/generated -->/gs, '').split(/\s+/).filter(Boolean).length
+const compridos = (textos: Record<string, string>, limites: Record<string, number>): Violacao[] =>
+  Object.entries(limites).filter(([c, l]) => palavras(textos[c]!) > l).map(([c, l]) => ({ assunto: c, problema: `tem ${palavras(textos[c]!)} palavras, acima do limite de ${l}` }))
+
+const foraDoLugar = (caminhos: string[], lugares: string[]): Violacao[] =>
+  caminhos.filter((c) => !lugares.includes(c)).map((c) => ({ assunto: c, problema: 'é um documento novo' }))
+
+const semBlocos = (texto: string) => texto.replace(/^ *```.*?^ *```/gms, '')
+
+/** As âncoras que o GitHub dá aos títulos. */
+function ancoras(texto: string): Set<string> {
+  const vezes = new Map<string, number>()
+  const achadas = new Set<string>()
+  for (const [, titulo] of semBlocos(texto).matchAll(/^#+ (.+)$/gm)) {
+    const ancora = titulo!.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim().toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, '').replaceAll(' ', '-')
+    const n = vezes.get(ancora) ?? 0
+    vezes.set(ancora, n + 1)
+    achadas.add(n ? `${ancora}-${n}` : ancora)
+  }
+  return achadas
+}
+
+function linksQuebrados(textos: Record<string, string>, existe: (caminho: string) => boolean): Violacao[] {
+  const violacoes: Violacao[] = []
+  for (const [caminho, texto] of Object.entries(textos)) {
+    for (const [, link] of semBlocos(texto).replace(/`[^`\n]*`/g, '').matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^[a-z]+:/.test(link!)) continue
+      const [arquivo, ancora] = link!.split('#') as [string, string?]
+      const destino = arquivo ? posix.join(posix.dirname(caminho), arquivo) : caminho
+      if (!existe(destino)) violacoes.push({ assunto: `${caminho}: ${link}`, problema: 'o arquivo não existe' })
+      else if (ancora && textos[destino] !== undefined && !ancoras(textos[destino]).has(ancora)) violacoes.push({ assunto: `${caminho}: ${link}`, problema: 'o título não existe' })
+    }
+  }
+  return violacoes
+}
+
+describe('documentos', () => {
+  const textos = Object.fromEntries(documentos().map((d) => [d, ler(d)]))
+
+  it('são curtos', () => conferir('limite-de-palavras', Object.keys(LIMITES), compridos(textos, LIMITES)))
+  it('estão nos lugares conhecidos', () => conferir('lugar-dos-documentos', Object.keys(textos), foraDoLugar(Object.keys(textos), LUGARES)))
+  it('têm links que funcionam', () => conferir('links-que-funcionam', Object.keys(textos), linksQuebrados(textos, (c) => existsSync(new URL(c, RAIZ)))))
+
+  it('caso ruim: comprido sem contar o bloco gerado, e documento fora da lista', () => {
+    const gerado = 'a b <!-- generated:x -->\nc d e\n<!-- /generated -->'
+    quebra(compridos({ 'a.md': gerado, 'b.md': 'a b c' }, { 'a.md': 2, 'b.md': 2 }), 'b.md')
+    quebra(foraDoLugar(['a.md', 'PLANO.MD'], ['a.md']), 'PLANO.MD')
+  })
+
+  it('caso ruim: link para arquivo ou título que não existe', () => {
+    const a = '[b](b.md#são-só-duas-1) [site](https://x.y/z#w) `[c](sumiu.md)` [b](b.md#sumiu) [c](sumiu.md) [aqui](#nada)\n```\n[d](sumiu2.md)\n```'
+    const textosRuins = { 'docs/a.md': a, 'docs/b.md': '# São: só `duas`\n## São só duas\n```\n# sumiu\n```\n' }
+    quebra(linksQuebrados(textosRuins, (c) => c in textosRuins), 'docs/a.md: b.md#sumiu', 'docs/a.md: sumiu.md', 'docs/a.md: #nada')
   })
 })
 

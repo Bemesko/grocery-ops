@@ -141,6 +141,9 @@ Escrita por `make docs` a partir do código: mude a fonte, nunca este arquivo.
 | `citacoes-da-especificacao` | cite o título da seção como ele está em docs/produto-v1.md. |
 | `regua-nao-afrouxa` | escreva o teste que falta em vez de baixar a nota, e conserte o código em vez de tirar a lei ou a regra. |
 | `documentos-gerados` | rode `make docs` e faça commit do resultado. Mude a fonte, nunca o bloco gerado. |
+| `limite-de-palavras` | encurte o texto em vez de subir o limite: uma regra vira teste, e a descrição do código vai para scripts/gerar-docs.ts. |
+| `lugar-dos-documentos` | ponha o texto num documento que já existe. Documento solto envelhece sem ninguém ver. |
+| `links-que-funcionam` | aponte o link para onde o arquivo ou o título está agora. |
 | `testes-de-verdade` | conserte o teste ou o código. Um teste pulado, sem `await` no fc.assert ou sem verificação fica verde sem conferir nada. |
 <!-- /generated -->
 
