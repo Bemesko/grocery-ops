@@ -220,37 +220,7 @@ Dinheiro em centavos (inteiro) no banco e na API. Quantidade com 3 casas (peso e
 
 ## Modelo de dados (Postgres)
 
-```text
-categoria      id, nome (único), ordem
-mercado        id, nome (único), cnpj (único, aprendido da nota), criado_em
-item           id, nome, nome_normalizado (único: minúsculo, sem acento, espaços colapsados),
-               categoria_id, unidade [un|kg], embalagem_qtd, embalagem_unidade [g|kg|ml|l|un] (habitual),
-               criado_em, sugestao_adiada_em, sugestao_adiada_ate (dias; "adiar" a sugestão de recompra)
-lista_item     id, item_id, quantidade (texto livre, opcional), variante, prioritario, nesta_ida,
-               status [aberto|comprado|removido], origem [app|alexa], criado_em, resolvido_em
-               -- único: um lista_item aberto por item
-compra         id, mercado_id, status [em_andamento|finalizada|cancelada],
-               data (dia da compra), iniciada_em, finalizada_em,
-               total_nota_centavos, chave_nfce (único), nfce_url, nfce_emitente, nfce_emitida_em,
-               desconto_nota_centavos, nfce_conferida_em, origem [app|importacao|nfce], importacao_id
-compra_item    id, compra_id, item_id, lista_item_id (quando veio da lista), variante, unidade [un|kg], quantidade numeric(10,3),
-               preco_unitario_centavos, preco_cheio_centavos, da_lista (nulo = desconhecido),
-               total_centavos, embalagem_qtd, embalagem_unidade, preco_pendente (preço informado depois),
-               unidades (itens por kg), criado_em
-nfce_item      id, compra_id, ordem, codigo (do produto na loja), descricao, quantidade, unidade (da nota),
-               unitario_centavos (cheio), total_centavos (antes do desconto), desconto_centavos (da nota; nulo = a nota não diz),
-               ean, compra_item_id (par confirmado)
-item_codigo    mercado_id, codigo, item_id  -- pares confirmados, por mercado
-item_alias     alias_normalizado (único), alias, item_id  -- outros nomes do item
-alexa_importado uid (do item no Home Assistant), lista_item_id, importado_em, concluido_no_ha
-saldo_ajuste   id, em (timestamp), saldo_centavos
-recarga        id, nome, valor_centavos, dia (1–31), desde, ate (nulo = em vigor)  -- editar abre outra linha
-recarga_extra  id, nome, valor_centavos, em (timestamp)
-reserva_marmitas  mes (dia 1), valor_centavos  -- vale até a próxima linha; 0 = sem reserva
-marmita        id, data, em (timestamp), valor_centavos
-configuracao   chave, valor (jsonb)  -- dia_preferido: 0 = segunda … 6 = domingo
-importacao     id, arquivo, criada_em
-```
+As tabelas, geradas das migrações: [referencia.md](referencia.md#modelo-de-dados).
 
 O histórico de `lista_item` (quando cada item entrou e saiu da lista) não é usado na v1. As sugestões de recompra partem de `compra_item` + `compra` finalizada (que também cobre CSV, NFC-e e itens fora da lista, sem `lista_item`); do `lista_item` só vem a antecedência entre anotar e comprar.
 

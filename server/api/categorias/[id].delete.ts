@@ -1,3 +1,4 @@
+// Apaga uma categoria sem itens.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const sql = await useDb()

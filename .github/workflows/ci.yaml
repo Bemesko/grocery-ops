@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Os hooks do pre-commit, os tipos e os testes que não precisam do app no ar.
   lint:
     runs-on: ubuntu-26.04
     steps:

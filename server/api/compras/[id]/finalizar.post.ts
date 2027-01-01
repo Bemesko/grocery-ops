@@ -1,3 +1,4 @@
+// Fecha a compra e devolve o resumo.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const corpo = await lerCorpo(event)

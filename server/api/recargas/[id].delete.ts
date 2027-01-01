@@ -1,4 +1,4 @@
-// O que já caiu continua no saldo e nos meses passados; a cadastrada hoje some por inteiro.
+// Encerra uma recarga mensal. O que já caiu continua no saldo e nos meses passados; a cadastrada hoje some por inteiro.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const sql = await useDb()

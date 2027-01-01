@@ -262,7 +262,8 @@ describe('contrato da API', () => {
   })
 
   it('caso ruim: rota sem contrato e contrato sem rota', () => {
-    const existentes = [{ metodo: 'GET', caminho: '/api/a' }, { metodo: 'GET', caminho: '/api/b' }, { metodo: 'POST', caminho: '/api/c' }]
+    const rota = (metodo: string, caminho: string): Rota => ({ metodo, caminho, arquivo: '' })
+    const existentes = [rota('GET', '/api/a'), rota('GET', '/api/b'), rota('POST', '/api/c')]
     quebra(leiturasSemContrato(existentes, ['/api/a', '/api/z']), 'GET /api/b', 'GET /api/z')
   })
 })

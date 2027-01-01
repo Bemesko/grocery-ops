@@ -1,3 +1,4 @@
+// Apaga um mercado sem compras registradas.
 export default defineEventHandler(async (event) => {
   const id = idDaRota(event)
   const sql = await useDb()

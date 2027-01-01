@@ -1,3 +1,4 @@
+// Cria um mercado.
 export default defineEventHandler(async (event) => {
   const corpo = await lerCorpo(event)
   const nome = limparNome(texto(corpo.nome, 'nome', { obrigatorio: true, max: 60 })!)

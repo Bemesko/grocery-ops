@@ -1,4 +1,4 @@
-// Rota de exemplo da API. A sincronização das listas entre celulares vai crescer aqui.
+// A versão do app que está no ar.
 export default defineEventHandler(() => ({
   version: useRuntimeConfig().appVersion,
 }))

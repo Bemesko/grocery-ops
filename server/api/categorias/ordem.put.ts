@@ -1,4 +1,4 @@
-// Corpo: lista de ids na ordem dos corredores.
+// Muda a ordem das categorias. Corpo: lista de ids na ordem dos corredores.
 export default defineEventHandler(async (event) => {
   const ids = await lerListaDeIds(event)
   const sql = await useDb()
