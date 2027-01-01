@@ -1,4 +1,4 @@
-// Item dito para a Alexa → item do app (docs/produto-v1.md, "Alexa").
+// Item dito para a Alexa → item do app (docs/produto-v1.md, "Lista da Alexa").
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { itemParaTexto } from '../shared/utils/itemDoTexto.ts'

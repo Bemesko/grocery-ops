@@ -2,6 +2,9 @@ import type { GastoItem, Gastos, Unidade } from '../../../shared/types/api'
 import { baseDe, conteudoBase, embalagemDe, type BaseEmbalagem } from '../../../shared/utils/embalagem'
 import { limitesDoPeriodo, mesesDoPeriodo, somarMeses, tipoDoPeriodo } from '../../../shared/utils/periodos'
 
+/** Itens que mais pesaram no período. */
+const ITENS_EM_GASTOS = 10
+
 /**
  * Gastos de um mês (o ciclo do VR), trimestre, semestre ou ano civil.
  * ?periodo=AAAA-MM | AAAA-Tn (T1 = jan–mar) | AAAA-Sn (S1 = jan–jun) | AAAA; o antigo
@@ -148,7 +151,7 @@ export default defineEventHandler(async (event): Promise<Gastos> => {
       .sort((a, b) => b.total - a.total)
       .map((c) => ({ ...c, itens: itensOrdenados.filter((i) => i.categoriaId === c.categoriaId).map(semCategoria) })),
     porMercado: [...porMercado.entries()].map(([mercado, t]) => ({ mercado, total: t })).sort((a, b) => b.total - a.total),
-    topItens: itensOrdenados.slice(0, 10).map(semCategoria),
+    topItens: itensOrdenados.slice(0, ITENS_EM_GASTOS).map(semCategoria),
     foraDaLista: { total: fora, conhecido },
     semanas,
     saldo,

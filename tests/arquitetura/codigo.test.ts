@@ -266,3 +266,201 @@ describe('contrato da API', () => {
     quebra(leiturasSemContrato(existentes, ['/api/a', '/api/z']), 'GET /api/b', 'GET /api/z')
   })
 })
+
+/** O que roda dentro dos argumentos de uma chamada a `nome`. */
+function dentroDe(f: Fonte, nome: string): Set<No> {
+  const nos = new Set<No>()
+  percorrer(f.ast, (no) => {
+    if (no.type === 'CallExpression' && nomeDe(no.callee) === nome) for (const a of no.arguments) percorrer(a, (n) => nos.add(n))
+  })
+  return nos
+}
+
+const leiturasCruas = (fs: Fonte[]): Violacao[] =>
+  fs.flatMap((f) => {
+    const achados: Violacao[] = []
+    percorrer(f.ast, (no) => {
+      if (no.type !== 'CallExpression') return
+      const nome = nomeDe(no.callee)
+      if (/^read(Body|RawBody|ValidatedBody|FormData|MultipartFormData)$/.test(nome)) achados.push({ assunto: `${f.caminho}: ${nome}`, problema: 'usa o corpo sem conferir o formato' })
+    })
+    return achados
+  })
+
+describe('corpo das requisições', () => {
+  it('só é lido pelas funções que conferem o formato', () => {
+    const fs = fontes('server').filter((f) => f.caminho !== 'server/utils/entrada.ts')
+    conferir('corpo-validado', fs, leiturasCruas(fs))
+  })
+
+  it('caso ruim: readBody direto na rota', () => {
+    quebra(leiturasCruas([fonte('server/api/a.put.ts', 'const a = await readBody(event); const b = await lerCorpo(event)')]), 'server/api/a.put.ts: readBody')
+  })
+})
+
+const DIA_LOCAL = /^get(Day|Date|Month|FullYear|Hours|Minutes)$/
+
+/** Datas lidas no fuso de quem roda. As migrações ficam de fora: as publicadas não mudam. */
+function diasLocais(fs: Fonte[]): Violacao[] {
+  const violacoes: Violacao[] = []
+  for (const f of fs) {
+    const achou = (o: string) => violacoes.push({ assunto: `${f.caminho}: ${o}`, problema: 'usa o fuso do container, e não o de São Paulo' })
+    const semFuso = (opcoes: No) => !chavesDe(opcoes)?.includes('timeZone')
+    percorrer(f.ast, (no) => {
+      if (no.type === 'CallExpression' && no.callee.type === 'MemberExpression') {
+        const metodo = no.callee.property.name ?? ''
+        const ehData = metodo !== 'toLocaleString' || nomeDe(no.callee.object?.callee) === 'Date'
+        if (DIA_LOCAL.test(metodo)) achou(metodo)
+        if (/^toLocale(Date|Time)?String$/.test(metodo) && ehData && semFuso(no.arguments[1])) achou(metodo)
+      }
+      if (/^(New|Call)Expression$/.test(no.type) && nomeDe(no.callee) === 'Intl.DateTimeFormat' && semFuso(no.arguments[1])) achou('Intl.DateTimeFormat')
+      if (no.type !== 'TaggedTemplateExpression') return
+      const sql = no.quasi.quasis.map((q: No) => q.value.cooked).join('$')
+      for (const [achado] of sql.matchAll(/\b(current_date|current_time|localtime|localtimestamp)\b/gi)) achou(achado)
+      if (/(\bnow\(\)|_em|\bem)\s*::\s*date\b/i.test(sql)) achou('::date')
+    })
+  }
+  return violacoes
+}
+
+describe('dia de São Paulo', () => {
+  it('servidor e regras não usam o fuso do container', () => {
+    const fs = fontes('server/api', 'server/utils', 'server/plugins', 'shared')
+    conferir('dia-de-sao-paulo', fs, diasLocais(fs))
+  })
+
+  it('caso ruim: métodos locais, formato sem fuso e SQL', () => {
+    const p = 'server/a.ts'
+    const f = fonte(
+      p,
+      `d.getDay(); d.getUTCDay(); n.toLocaleString('pt-BR'); new Date(x).toLocaleString('pt-BR', { day: '2-digit' })
+      d.toLocaleDateString('pt-BR', { timeZone: TZ }); new Intl.DateTimeFormat('pt-BR')
+      sql\`select current_date, criado_em::date, (em at time zone 'America/Sao_Paulo')::date\``,
+    )
+    quebra(diasLocais([f]), ...['getDay', 'toLocaleString', 'Intl.DateTimeFormat', 'current_date', '::date'].map((a) => `${p}: ${a}`))
+  })
+})
+
+/** Dinheiro escrito sem formatarDinheiro: fica à mostra com os valores ocultos. */
+function dinheiroAMostra(fs: Fonte[]): Violacao[] {
+  const violacoes: Violacao[] = []
+  for (const f of fs) {
+    const achou = (o: string) => violacoes.push({ assunto: `${f.caminho}: ${o}`, problema: 'mostra o valor mesmo com "Ocultar valores" ligado' })
+    if (/R\$\s*(<[^>]+>\s*)?\{\{/.test(f.template)) achou('R$ no template')
+    for (const [, expressao] of f.template.matchAll(/\{\{(.*?)\}\}/gs)) {
+      if (/\/\s*100\b/.test(expressao!)) achou('/ 100')
+      if (/\bdinheiroParaCampo\b/.test(expressao!)) achou('dinheiroParaCampo')
+    }
+    percorrer(f.ast, (no) => {
+      if (no.type === 'TemplateLiteral' && no.quasis.slice(0, -1).some((q: No) => /R\$\s*$/.test(q.value.cooked))) achou('R$ no texto')
+      if (no.type === 'BinaryExpression' && no.operator === '+' && /R\$\s*$/.test(textoLiteral(no.left) ?? '')) achou('R$ no texto')
+      if (no.type === 'BinaryExpression' && no.operator === '/' && no.right.value === 100) achou('/ 100')
+      if (no.type === 'ObjectProperty' && no.value.value === 'currency') achou('currency')
+    })
+  }
+  return violacoes
+}
+
+const numerosCrus = (fs: Fonte[]): Violacao[] =>
+  fs.flatMap((f) => (/\bparseFloat\b|v-model[\w.-]*\.number="[^"]*(?:preco|valor|quantidade|peso|total)/i.test(`${f.texto}`) ? [{ assunto: f.caminho, problema: 'lê o número no formato americano' }] : []))
+
+describe('valores na tela', () => {
+  it('dinheiro só aparece por formatarDinheiro', () => {
+    const fs = fontes('app')
+    conferir('dinheiro-ocultavel', fs, dinheiroAMostra(fs))
+  })
+
+  it('caso ruim: no template, no texto montado e a conta de centavos à mão', () => {
+    const f = fonte(
+      'app/a.vue',
+      "<template><p>Total (R$) R$ <b>{{ x }}</b> {{ y / 100 }} {{ dinheiroParaCampo(z) }}</p></template><script setup lang=\"ts\">const a = `R$ ${v}`\nconst b = v / 100\nconst c = { style: 'currency' }\nconst d = `${v} (R$)`</script>",
+    )
+    quebra(dinheiroAMostra([f]), ...['R$ no template', '/ 100', 'dinheiroParaCampo', 'R$ no texto', 'currency'].map((a) => `app/a.vue: ${a}`))
+  })
+
+  it('número digitado é lido no formato brasileiro', () => {
+    const fs = fontes('app', 'server', 'shared')
+    conferir('numero-brasileiro', fs, numerosCrus(fs))
+  })
+
+  it('caso ruim: parseFloat e campo numérico de preço', () => {
+    const vue = (campo: string) => `<template><input v-model.number="${campo}" /></template><script setup lang="ts">const a = 1</script>`
+    quebra(
+      numerosCrus([fonte('server/a.ts', 'parseFloat(x)'), fonte('app/b.vue', vue('linha.preco')), fonte('app/c.vue', vue('recarga.dia'))]),
+      'server/a.ts',
+      'app/b.vue',
+    )
+  })
+})
+
+const CHAMADAS_HTTP = ['fetch', '$fetch', '$fetch.raw', 'globalThis.fetch', 'ofetch']
+const SEFAZ = 'server/utils/nfce.ts'
+const HOME_ASSISTANT = 'server/utils/alexa.ts'
+
+function saidas(fs: Fonte[]): Violacao[] {
+  const violacoes: Violacao[] = []
+  for (const f of fs) {
+    if (f.caminho === HOME_ASSISTANT) continue
+    const semTrace = dentroDe(f, 'chamadaExterna')
+    /** Funções que consultam a SEFAZ: só podem ser chamadas por dentro de chamadaExterna. */
+    const consultam = new Map<string, Set<No>>()
+    if (f.caminho === SEFAZ) {
+      percorrer(f.ast, (no) => {
+        if (no.type !== 'FunctionDeclaration') return
+        const nos = new Set<No>()
+        let busca = false
+        percorrer(no, (n) => {
+          nos.add(n)
+          if (n.type === 'CallExpression' && CHAMADAS_HTTP.includes(nomeDe(n.callee)) && !semTrace.has(n)) busca = true
+        })
+        if (busca) consultam.set(no.id.name, nos)
+      })
+    }
+    percorrer(f.ast, (no) => {
+      if (no.type !== 'CallExpression') return
+      const nome = nomeDe(no.callee)
+      const assunto = `${f.caminho}: ${nome}`
+      if (CHAMADAS_HTTP.includes(nome)) {
+        if (f.caminho !== SEFAZ) violacoes.push({ assunto, problema: 'chama um serviço de fora' })
+        else if (!semTrace.has(no) && ![...consultam.values()].some((nos) => nos.has(no))) violacoes.push({ assunto, problema: 'o link da nota iria para os traces' })
+      } else if (consultam.has(nome) && !semTrace.has(no)) violacoes.push({ assunto, problema: 'consulta a SEFAZ fora de chamadaExterna: o link da nota iria para os traces' })
+    })
+  }
+  return violacoes
+}
+
+const otelNoApp = (fs: Fonte[]): Violacao[] =>
+  fs.flatMap((f) =>
+    importados(f)
+      .filter((m) => /^@opentelemetry\/|^import-in-the-middle/.test(m) && !/^@opentelemetry\/(api|core)$/.test(m))
+      .map((m) => ({ assunto: `${f.caminho}: ${m}`, problema: 'liga o SDK dentro do app' })),
+  )
+
+describe('o servidor e o mundo de fora', () => {
+  it('só fala com a SEFAZ e com o Home Assistant, e o link da nota não vai para os traces', () => {
+    const fs = fontes('server')
+    conferir('saida-para-fora', fs, saidas(fs))
+  })
+
+  it('caso ruim: outro serviço, e a SEFAZ sem chamadaExterna', () => {
+    quebra(
+      saidas([
+        fonte('server/api/a.ts', "$fetch('https://x')"),
+        fonte(HOME_ASSISTANT, "fetch('http://ha')"),
+        fonte(SEFAZ, "async function buscar(u) { return fetch(u) }\nexport const a = (u) => chamadaExterna('x', {}, () => buscar(u))\nexport const b = (u) => buscar(u)"),
+      ]),
+      'server/api/a.ts: $fetch',
+      `${SEFAZ}: buscar`,
+    )
+    quebra(saidas([fonte(SEFAZ, 'export const c = (u) => fetch(u)')]), `${SEFAZ}: fetch`)
+  })
+
+  it('o SDK do OpenTelemetry fica em otel/', () => {
+    const fs = fontes('server', 'app')
+    conferir('otel-fora-do-app', fs, otelNoApp(fs))
+  })
+
+  it('caso ruim: o SDK importado no servidor', () => {
+    quebra(otelNoApp([fonte('server/a.ts', "import { trace } from '@opentelemetry/api'\nimport { NodeSDK } from '@opentelemetry/sdk-node'")]), 'server/a.ts: @opentelemetry/sdk-node')
+  })
+})

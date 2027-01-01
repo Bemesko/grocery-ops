@@ -27,6 +27,12 @@ const RUINS: Record<string, (sql: ISql) => PromiseLike<unknown>> = {
     insert into item_alias (alias_normalizado, alias, item_id) values ('arroz', 'Arroz', 2)`,
   'todo nome tem ao menos uma letra ou número': (sql) => sql`update mercado set nome = '' where id = 1`,
   'na lista, só o que está aberto não tem data de saída': (sql) => sql`insert into lista_item (item_id, status) values (1, 'comprado')`,
+  'nenhum ajuste de saldo nem marmita no futuro': (sql) => sql`insert into saldo_ajuste (em, saldo_centavos) values (now() + interval '2 days', 1)`,
+  'a hora em que a marmita sai do saldo cai no dia dela, em São Paulo': (sql) => sql`insert into marmita (data, em, valor_centavos) values (current_date - 9, now() - interval '3 days', 1)`,
+  'a chave da nota tem 44 dígitos': (sql) => sql`update compra set chave_nfce = '123' where id = 1`,
+  'o que veio da lista conta como item da lista': (sql) => sql`
+    with l as (insert into lista_item (item_id) values (1) returning id)
+    update compra_item set lista_item_id = (select id from l), da_lista = false where id = 1`,
 }
 
 class Desfazer extends Error {}

@@ -100,8 +100,10 @@ export function agruparPorCategoria<T extends { categoriaId: number }>(
     .filter((g) => g.linhas.length)
 }
 
+const ATUALIZAR_A_CADA_MS = 5000
+
 /** Repete `acao` enquanto a tela está visível; também ao voltar para o app. */
-export function useAtualizacaoPeriodica(acao: () => unknown, ms = 5000) {
+export function useAtualizacaoPeriodica(acao: () => unknown, ms = ATUALIZAR_A_CADA_MS) {
   let timer: ReturnType<typeof setInterval> | undefined
   const aoMudarVisibilidade = () => {
     if (document.visibilityState === 'visible') acao()

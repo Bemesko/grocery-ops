@@ -135,3 +135,40 @@ describe('porta e sondas', () => {
     quebra(saude(ts, rotas.slice(0, 1)), 'rota: /readyz')
   })
 })
+
+const SO_DE_TESTE = ['GROCERY_TESTE', 'NFCE_DESTINO_TESTE', 'ALEXA_PERIODO_MS', 'ALEXA_INTERVALO_MINIMO_MS']
+const variaveisDeTeste = (ts: Textos): Violacao[] =>
+  Object.entries(ts).flatMap(([arquivo, t]) => SO_DE_TESTE.filter((v) => semComentarios(t).includes(v)).map((v) => ({ assunto: `${arquivo}: ${v}`, problema: 'vai para a produção' })))
+
+describe('variáveis só de teste', () => {
+  it('não estão na imagem nem no deploy', () => {
+    const ts = textos('Dockerfile', ...arquivos('deploy', ['.yaml']))
+    conferir('teste-fora-da-producao', Object.keys(ts).slice(1), variaveisDeTeste(ts))
+  })
+
+  it('caso ruim: no Dockerfile', () => {
+    quebra(variaveisDeTeste({ Dockerfile: 'ENV GROCERY_TESTE=1', 'a.yaml': '# GROCERY_TESTE' }), 'Dockerfile: GROCERY_TESTE')
+  })
+})
+
+function jobsForaDoCiOk(workflow: string): { jobs: string[]; violacoes: Violacao[] } {
+  const [, corpo = ''] = semComentarios(workflow).split(/^jobs:\s*$/m)
+  const jobs = [...corpo.matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]!)
+  const ciOk = corpo.split(/^ {2}ci-ok:\s*$/m)[1]?.split(/^ {2}\S/m)[0] ?? ''
+  const needs: string[] = /^ {4}needs:\s*(\[[^\]]*\]|(?:\n {6}- .*)+)/m.exec(ciOk)?.[1]?.match(/[\w-]+/g) ?? []
+  return { jobs, violacoes: jobs.filter((j) => j !== 'ci-ok' && !needs.includes(j)).map((j) => ({ assunto: j, problema: 'pode falhar sem travar o PR' })) }
+}
+
+describe('CI', () => {
+  it('ci-ok espera todos os jobs', () => {
+    const { jobs, violacoes } = jobsForaDoCiOk(ler('.github/workflows/ci.yaml'))
+    conferir('ci-ok-completo', jobs.filter((j) => j === 'ci-ok'), violacoes)
+  })
+
+  it('caso ruim: job novo fora do needs, e ci-ok sem needs', () => {
+    const ci = (needs: string) => `jobs:\n  lint:\n    steps: []\n  novo:\n    steps: []\n  ci-ok:\n    ${needs}\n    steps: []\n`
+    quebra(jobsForaDoCiOk(ci('needs: [lint]')).violacoes, 'novo')
+    quebra(jobsForaDoCiOk(ci('needs:\n      - lint\n      - novo')).violacoes)
+    quebra(jobsForaDoCiOk(ci('if: always()')).violacoes, 'lint', 'novo')
+  })
+})

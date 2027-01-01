@@ -22,7 +22,7 @@ DB_ENV := --network $(DB_NETWORK) -e DATABASE_URL=$(DB_URL)
 .PHONY: help deps lint validate release-anterior unit tipos mutacao test install dev build run db db-stop build-app integracao e2e-app npm-fixado unimport-fixado
 
 help: ## Lista os targets
-	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
 
 deps: ## Instala as ferramentas (versões e sha256 fixados) em ~/.local/bin
 	./scripts/setup-tools.sh
@@ -38,7 +38,7 @@ RELEASE_ANTERIOR = $(shell git describe --tags --abbrev=0 --match 'v*.*.*')
 release-anterior: ## Extrai o código da última release em .cache/release/<tag>
 	@test -n "$(RELEASE_ANTERIOR)" || { echo 'Sem tag de release: rode git fetch --tags' >&2; exit 1; }
 	@mkdir -p .cache/release/$(RELEASE_ANTERIOR)
-	@git archive $(RELEASE_ANTERIOR) shared server/db | tar -x -C .cache/release/$(RELEASE_ANTERIOR)
+	@git archive $(RELEASE_ANTERIOR) shared server/db tests/mutacao tests/apoio tests/arquitetura | tar -x -C .cache/release/$(RELEASE_ANTERIOR)
 	@echo $(RELEASE_ANTERIOR) > .cache/release/TAG
 
 unit: release-anterior ## Testes das regras, da arquitetura e da comparação com a release com node --test (instala as dependências se faltarem)

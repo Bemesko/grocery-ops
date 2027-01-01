@@ -29,6 +29,17 @@ export const REGRAS = {
   'gravar-sem-atalho': 'na Lista e no Mercado, grave com `registrar(...)` de useOffline. Um `$fetch` com outro nome, ou dentro de uma função de app/utils ou app/composables, também se perde sem conexão.',
   'logs-sem-texto-livre': 'registre um id, uma contagem ou um valor de lista fechada. Texto livre pode levar nome, CPF ou link da nota para o log.',
   'tipos-sem-escape': 'dê o tipo certo (ex.: sql<Tipo[]>`...`) ou estreite o valor com um `if`. `any`, `as unknown as` e `@ts-ignore` desligam a checagem.',
+  'corpo-validado': 'leia o corpo com `lerCorpo(event)` ou `lerListaDeIds(event)` (server/utils/entrada.ts): eles recusam o formato errado com 400, e sem isso o banco responde 500.',
+  'dia-de-sao-paulo': 'use hojeSP(), meioDiaSP() e as contas de shared/utils/datas.ts, ou `at time zone` no SQL. O container roda em UTC: à noite, o dia dele já é o seguinte (docs/produto-v1.md, "Regras de cálculo").',
+  'dinheiro-ocultavel': 'mostre o valor com formatarDinheiro(): é ele que respeita o "Ocultar valores" (docs/produto-v1.md, "Configurações").',
+  'numero-brasileiro': 'leia com parseNumero() ou parseDinheiro(): parseFloat entende "1.500" como 1,5 (docs/produto-v1.md, "Valores").',
+  'saida-para-fora': 'o servidor só fala com a SEFAZ (server/utils/nfce.ts, por dentro de chamadaExterna) e com o Home Assistant (server/utils/alexa.ts). O link da nota abre a nota inteira e não pode ir para os traces (docs/produto-v1.md, "Nota fiscal (NFC-e)").',
+  'otel-fora-do-app': 'server/ usa só a API (@opentelemetry/api e core). O SDK e as instrumentações ficam em otel/, carregados com `node --import`, e só ligam com OTEL_EXPORTER_OTLP_ENDPOINT.',
+  'teste-fora-da-producao': 'essas variáveis desviam o app para servidores falsos: só tests/apoio/ambiente.ts as define.',
+  'ci-ok-completo': 'acrescente o job ao `needs` de ci-ok (.github/workflows/ci.yaml): é o único check obrigatório, e um job fora dele pode falhar sem travar o PR.',
+  'numeros-da-especificacao': 'a especificação manda: conserte o código, ou mude os dois juntos se a mudança foi pedida.',
+  'citacoes-da-especificacao': 'cite o título da seção como ele está em docs/produto-v1.md.',
+  'regua-nao-afrouxa': 'escreva o teste que falta em vez de baixar a nota, e conserte o código em vez de tirar a lei ou a regra.',
   'testes-de-verdade': 'conserte o teste ou o código. Um teste pulado, sem `await` no fc.assert ou sem verificação fica verde sem conferir nada.',
 } as const
 export type Regra = keyof typeof REGRAS

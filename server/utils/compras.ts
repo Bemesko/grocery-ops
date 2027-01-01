@@ -1,6 +1,9 @@
 import type { Compra, CompraItem, PendenteMercado, RespostaCompraAtual, ResumoCompra } from '../../shared/types/api'
 import type { Sql } from './db'
 
+/** Itens que mais pesaram, no resumo da compra. */
+const ITENS_NO_RESUMO = 5
+
 export interface CompraBanco extends Compra {
   finalizadaEm: Date | null
 }
@@ -38,7 +41,7 @@ export async function resumoCompra(sql: Sql, id: number): Promise<ResumoCompra> 
     compra: semData,
     itens,
     budget: compra.status === 'finalizada' && doPeriodo ? budgetHoje : null,
-    topItens: porValor.slice(0, 5),
+    topItens: porValor.slice(0, ITENS_NO_RESUMO),
     foraDaLista: { quantidade: fora.length, total: fora.reduce((s, i) => s + i.total, 0) },
     altas: comVariacao.filter((i) => pct(i) > 0).sort((a, b) => pct(b) - pct(a)).slice(0, 3),
     baixas: comVariacao.filter((i) => pct(i) < 0).sort((a, b) => pct(a) - pct(b)).slice(0, 3),

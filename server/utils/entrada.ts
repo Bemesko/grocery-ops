@@ -17,6 +17,13 @@ export async function lerCorpo(event: H3Event): Promise<Record<string, unknown>>
   return corpo as Record<string, unknown>
 }
 
+/** O corpo JSON que é uma lista de ids. */
+export async function lerListaDeIds(event: H3Event): Promise<number[]> {
+  const corpo: unknown = await readBody(event)
+  if (!Array.isArray(corpo) || corpo.some((id) => !Number.isInteger(id) || id <= 0 || id > MAX_INT)) erro(400, 'Envie a lista de ids')
+  return corpo as number[]
+}
+
 export function idDaRota(event: Parameters<typeof getRouterParam>[0], nome = 'id'): number {
   const id = Number(getRouterParam(event, nome))
   if (!Number.isInteger(id) || id <= 0 || id > MAX_INT) erro(400, 'id inválido')

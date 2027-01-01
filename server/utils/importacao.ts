@@ -1,4 +1,4 @@
-// Importação de histórico por CSV (docs/produto-v1.md, "Importação de histórico").
+// Importação de histórico por CSV (docs/produto-v1.md, "Importação de histórico (CSV)").
 import type { Unidade } from '../../shared/types/api'
 import type { Embalagem } from '../../shared/utils/embalagem'
 import type { Sql } from './db'

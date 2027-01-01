@@ -1,4 +1,4 @@
-// Regras de budget semanal (docs/produto-v1.md, "Budget"). Rode com `make unit`.
+// Regras de budget semanal (docs/produto-v1.md, "Orçamento"). Rode com `make unit`.
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { evolucaoSemanas, planoDoMes, projetarBudget, type BaseBudget } from '../shared/utils/budget.ts'
