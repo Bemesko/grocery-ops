@@ -34,8 +34,9 @@ const reguaDe = (lerArquivo: (caminho: string) => string): Regua => ({
 /**
  * O que ficou mais frouxo de uma régua para a outra.
  *
- * TODO(Bemesko): é o padrão mais rígido. Lei ou regra renomeada conta como apagada, e nota que some conta como
- * nota baixada, mesmo se o arquivo foi dividido em dois. Decida se algum desses casos deve passar sozinho.
+ * Lei ou regra renomeada conta como apagada, e nota que some conta como baixada, mesmo se o arquivo foi dividido:
+ * daqui não dá para distinguir isso de trocar uma cobrança forte por uma fraca. A mudança legítima passa com uma
+ * exceção aprovada, que deixa de casar na release seguinte e então tem de sair.
  */
 function afrouxou(antes: Regua, agora: Regua): Violacao[] {
   return [
