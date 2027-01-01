@@ -20,6 +20,8 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+        name: gitleaks em todo arquivo versionado (segredos e dados pessoais)
+        entry: scripts/scan-secrets.sh
 
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
@@ -56,6 +58,13 @@ repos:
         language: fail
         entry: "veja o README (Lista da Alexa): kubernetes/workloads/apps/grocery-ops no Bemesko/homelab"
         files: \.sops\.yaml$
+
+      - id: sem-historico-de-compras
+        name: CSV de compras não pode ser commitado
+        language: fail
+        entry: "o repo é público: o histórico fica fora dele ou em .data/. Só o modelo fictício, docs/importacao-modelo.csv"
+        files: \.csv$
+        exclude: ^docs/importacao-modelo\.csv$
 
       - id: validate-manifests
         name: kubeconform + kube-linter em deploy/

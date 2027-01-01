@@ -115,7 +115,7 @@ async function enviar({ rota, ids, corpo: c, sem, busca }: typeof pedido extends
   const r = await fetch(`${amb.url}${caminho}`, {
     method: rota.metodo,
     headers: comCorpo ? { 'content-type': 'application/json' } : undefined,
-    body: comCorpo ? JSON.stringify(rota.caminho.endsWith('/ordem') ? sem.map((_, n) => n + 1) : enviado) : undefined,
+    body: comCorpo ? JSON.stringify(rota.caminho.endsWith('/ordem') && enviado && typeof enviado === 'object' ? (enviado as { ids?: unknown }).ids : enviado) : undefined,
   })
   const texto = await r.text()
   assert.ok(r.status < 500, `${rota.metodo} ${caminho}: ${r.status} ${texto.slice(0, 300)}\n  corpo: ${JSON.stringify(enviado)}`)

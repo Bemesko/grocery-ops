@@ -39,6 +39,15 @@ export const LEIS: Record<string, Consulta> = {
     union all select 'item_alias', item_id from item_alias where alias_normalizado = ''`,
   'na lista, só o que está aberto não tem data de saída': (sql) => sql`
     select id, status from lista_item where (status = 'aberto') <> (resolvido_em is null)`,
+  'nenhum ajuste de saldo nem marmita no futuro': (sql) => sql`
+    select 'saldo_ajuste' as tabela, id, em from saldo_ajuste where em > now() + interval '1 minute'
+    union all select 'marmita', id, em from marmita where em > now() + interval '1 minute'`,
+  'a hora em que a marmita sai do saldo cai no dia dela, em São Paulo': (sql) => sql`
+    select id, data::text, em from marmita where (em at time zone 'America/Sao_Paulo')::date <> data`,
+  'a chave da nota tem 44 dígitos': (sql) => sql`
+    select id, chave_nfce from compra where chave_nfce !~ '^[0-9]{44}$'`,
+  'o que veio da lista conta como item da lista': (sql) => sql`
+    select id, lista_item_id, da_lista from compra_item where lista_item_id is not null and da_lista is not true`,
 }
 
 export async function conferirInvariantes(sql: ISql, leis = LEIS) {

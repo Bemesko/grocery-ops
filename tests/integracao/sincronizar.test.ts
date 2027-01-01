@@ -226,6 +226,13 @@ describe('rotas com ações repetidas e limites (#135, #125)', () => {
     assert.equal((await api.post('/api/saldo', { saldo: 99_999_999_999 })).status, 400)
   })
 
+  it('a ordem das categorias é uma lista de ids que cabem no banco', async () => {
+    const ordem = (corpo: unknown) =>
+      fetch(`${amb.url}/api/categorias/ordem`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) })
+    for (const ruim of [{ ids: [1] }, [1, 2_147_483_648], [1e300], [0], ['1'], null]) assert.equal((await ordem(ruim)).status, 400, JSON.stringify(ruim))
+    assert.equal((await ordem([1, 2])).status, 200)
+  })
+
   it('finalizar sem total mantém o da nota já lida', async () => {
     const mercadoId = await mercado()
     const { id } = (await api.post<{ id: number }>('/api/compras', { mercadoId })).corpo

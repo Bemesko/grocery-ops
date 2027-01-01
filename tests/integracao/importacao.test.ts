@@ -1,5 +1,6 @@
 // Integração: importação do histórico por CSV (docs/produto-v1.md, "Importação de histórico (CSV)").
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { iniciarAmbiente, type Ambiente } from '../apoio/ambiente.ts'
 import { clienteApi } from '../apoio/api.ts'
@@ -31,6 +32,12 @@ describe('importações', () => {
     // Itens da primeira: 24,90 + 7,49 = 32,39, mas a nota diz 30,00.
     assert.deepEqual(compras.map((c) => c.total).sort((a, b) => a - b), [700, 3_000])
     assert.deepEqual(importacoes.map((i) => [i.arquivo, i.compras, i.total]), [['historico.csv', 2, 3_700]])
+  })
+
+  it('o modelo de docs/ é lido sem nenhum erro', async () => {
+    const conteudo = await readFile(new URL('../../docs/importacao-modelo.csv', import.meta.url), 'utf8')
+    const { status, corpo } = await api.post<{ erros: unknown[]; compras: unknown[] }>('/api/importacao', { arquivo: 'modelo.csv', conteudo, confirmar: false })
+    assert.deepEqual([status, corpo.erros, corpo.compras.length], [200, [], 2])
   })
 
   it('ponto é só de milhar: "4.59" é apontado como erro na prévia, e "1.234,56" é lido', async () => {

@@ -14,3 +14,34 @@ id = "tailnet-name"
 description = "Nome da tailnet (*.ts.net) identifica a rede privada"
 regex = '''[a-z0-9-]+\.ts\.net'''
 keywords = ["ts.net"]
+
+# Dados pessoais: o repo é público. As allowlists só têm os valores fictícios dos testes; um novo precisa da
+# aprovação do dono.
+[[rules]]
+id = "email"
+description = "E-mail de uma pessoa (o entity_id da lista da Alexa também tem um)"
+regex = '''\b[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b'''
+[[rules.allowlists]]
+description = "Domínios reservados para exemplos (RFC 2606)"
+regexes = ['''@example\.(com|net|org)$''', '''\.(example|invalid|test)$''']
+
+[[rules]]
+id = "cpf"
+description = "CPF: a nota fiscal traz o do consumidor"
+regex = '''\b\d{3}\.\d{3}\.\d{3}-\d{2}\b'''
+[[rules.allowlists]]
+description = "O CPF das notas fictícias"
+regexes = ['''^000\.000\.000-00$''']
+
+[[rules]]
+id = "chave-nfce"
+description = "Chave de acesso de uma nota fiscal: abre a nota inteira"
+regex = '''\b(?:\d{44}|\d{4}(?: \d{4}){10})\b'''
+[[rules.allowlists]]
+description = "A chave das notas fictícias (CNPJ 11.222.333/0001-81)"
+regexes = ['''^4226 ?1111 ?2223 ?3300 ?0181''']
+
+[[rules]]
+id = "endereco-de-casa"
+description = "Endereço de um aparelho da rede de casa (192.168.0.0/16) ou da tailnet (100.64.0.0/10)"
+regex = '''\b(?:192\.168|100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]{1,3}\.[0-9]{1,3}\b'''

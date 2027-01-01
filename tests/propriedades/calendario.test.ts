@@ -1,4 +1,4 @@
-// Propriedades das datas, das semanas e dos períodos (docs/produto-v1.md, "Orçamento" e "Gastos").
+// Propriedades das datas, das semanas e dos períodos (docs/produto-v1.md, "Orçamento" e "Gastos (analisar)").
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import * as fc from 'fast-check'

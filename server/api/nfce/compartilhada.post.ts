@@ -1,3 +1,6 @@
+/** Até quando uma compra finalizada ainda espera a nota. */
+const DIAS_SEM_NOTA = 14
+
 // Link da nota recebido pelo Compartilhar do Android (ou colado fora de uma compra). Se uma
 // compra já espera esta nota (a chave veio do QR), a nota entra nela. Senão a resposta traz
 // os destinos possíveis para a pessoa escolher; a escolha usa a nota do cache.
@@ -32,7 +35,7 @@ export default defineEventHandler(async (event) => {
       (m.cnpj = ${nota.cnpj}) as mesmo_mercado
     from compra c join mercado m on m.id = c.mercado_id
     where c.chave_nfce is null
-      and (c.status = 'em_andamento' or (c.status = 'finalizada' and c.data >= ${somarDias(hojeSP(), -14)}))
+      and (c.status = 'em_andamento' or (c.status = 'finalizada' and c.data >= ${somarDias(hojeSP(), -DIAS_SEM_NOTA)}))
     order by (c.status = 'em_andamento') desc, (m.cnpj = ${nota.cnpj}) desc nulls last, c.data desc, c.id desc
     limit 6
   `
