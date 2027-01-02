@@ -12,7 +12,7 @@ PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734
 NODE_RUN := docker run --rm -v $(CURDIR):/app -w /app -e npm_config_cache=/tmp/.npm -e npm_config_update_notifier=false
 
 # Postgres local (a mesma major do banco da plataforma do homelab), dados em .data/postgres.
-POSTGRES_IMAGE := postgres:18.1-alpine@sha256:aa6eb304ddb6dd26df23d05db4e5cb05af8951cda3e0dc57731b771e0ef4ab29
+POSTGRES_IMAGE := postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 DB_CONTAINER := grocery-ops-db
 # App e banco na mesma rede Docker, conexão pelo nome do container (não depende de host.docker.internal).
 DB_NETWORK := grocery-ops
